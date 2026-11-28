@@ -17,31 +17,43 @@
 #include "../i8255.h"
 #include "../mcs48.h"
 
-#define EVENT_PLAY	0
-#define EVENT_STOP	1
-#define EVENT_CMT	2
-// ファイル上部の #define 付近に追加
+#define EVENT_PLAY		0
+#define EVENT_STOP		1
+#define EVENT_CMT		2
+#define EVENT_SUB_STEP	3
 #define TMP_BUF_SIZE	1024
 
-
-static const uint8_t key_matrix[16][8] = {
-	{0x00,	0x11,	0x10,	0x12,	0x00,	0x00,	0x00,	0x00},
-	{0x31,	0x51,	0x41,	0x5a,	0x4b,	0x49,	0x38,	0xbc},
-	{0x32,	0x57,	0x53,	0x58,	0x4c,	0x4f,	0x39,	0xbe},
-	{0x33,	0x45,	0x44,	0x43,	0xbb,	0x50,	0x70,	0xbf},
-	{0x34,	0x52,	0x46,	0x56,	0xba,	0xc0,	0x71,	0xe2},
-	{0x35,	0x54,	0x47,	0x42,	0xdd,	0xdb,	0x72,	0x20},
-	{0x36,	0x59,	0x48,	0x4e,	0xbd,	0xde,	0x73,	0x30},
-	{0x37,	0x55,	0x4a,	0x4d,	0x00,	0xdc,	0x74,	0x00},
-	{0x0d,	0x13,	0x26,	0x28,	0x27,	0x25,	0x09,	0x1b},
-	{0x15,	0x2d,	0x2e,	0x23,	0x24,	0x00,	0x00,	0x00},
-	{0x00,	0x00,	0x00,	0x00,	0x00,	0x00,	0x00,	0x00},
-	{0x00,	0x00,	0x00,	0x00,	0x00,	0x00,	0x00,	0x00},
-	{0x00,	0x00,	0x00,	0x00,	0x00,	0x00,	0x00,	0x00},
-	{0x00,	0x00,	0x00,	0x00,	0x00,	0x00,	0x00,	0x00},
-	{0x00,	0x00,	0x00,	0x00,	0x00,	0x00,	0x00,	0x00},
-	{0x00,	0x00,	0x00,	0x00,	0x00,	0x00,	0x00,	0x00},
+// PC6001V (cpus.cpp) 準拠のステータス・フラグ・ベクタ
+enum {
+	SS_IDLE = 0,
+	SS_CMTR,
+	SS_KEY2,
+	SS_KEY3,
+	SS_CMTO
 };
+
+enum {
+	CMTCLOSE = 0,
+	LOADOPEN,
+	SAVEOPEN
+};
+
+enum {
+	STEP_INTCHK = 0,
+	STEP_VECTOR,
+	STEP_DATA
+};
+
+#define IR_CMTR		0x0004
+#define IR_KEY2		0x0010
+#define IR_KEY3		0x0020
+
+#define IVEC_KEY3	0x02
+#define IVEC_CMT_R	0x08
+#define IVEC_KEY2	0x14
+
+#define SET_WR(v) d_pio->write_signal(SIG_I8255_PORT_C, (v) ? 0xff : 0, 0x10)
+#define SET_RD(v) d_pio->write_signal(SIG_I8255_PORT_C, (v) ? 0xff : 0, 0x40)
 
 void SUB::initialize()
 {
@@ -49,6 +61,7 @@ void SUB::initialize()
 	play = rec = false;
 	play_size = play_ptr = 0;
 	cmt_event_id = -1;
+	sub_event_id = -1;
 	baud = 1200;
 	
 	key_stat = emu->get_key_buffer();
@@ -58,9 +71,12 @@ void SUB::initialize()
 	skip = false;
 	update_key = true;
 
-	cmt_remote = false;
-	intr_vec = 0;
-	data_to_z80 = 0xff;
+	cpu_status = SS_IDLE;
+	cmt_status = CMTCLOSE;
+	sub_step = STEP_INTCHK;
+	intr_flag = 0;
+	key_code = 0;
+	cmt_data = 0;
 	prev_key_code = 0;
 
 	register_frame_event(this);
@@ -78,29 +94,45 @@ void SUB::reset()
 		cancel_event(this, cmt_event_id);
 		cmt_event_id = -1;
 	}
+	if(sub_event_id != -1) {
+		cancel_event(this, sub_event_id);
+		sub_event_id = -1;
+	}
 	play_ptr = 0;
 	prev_command = 0;
 	p1_out = 0x10;
 	p2_in = 0xff;
 	drec_in = rxrdy_in = false;
-	cmt_remote = false;
-	intr_vec = 0;
-	data_to_z80 = 0xff;
+
+	cpu_status = SS_IDLE;
+	cmt_status = CMTCLOSE;
+	sub_step = STEP_INTCHK;
+	intr_flag = 0;
+	key_code = 0;
+	cmt_data = 0;
 	prev_key_code = 0;
 
-	// PC6001VX準拠：本来SUBCPU.60が起動時に行う8255 PIO初期化（Mode 2）とCRT有効化
+	// 8255 PIO 初期化 (Mode 2) と CRTKILL 解除
 	if(d_pio) {
-		d_pio->write_io8(3, 0xc6); // Port A: Mode 2, Port B: Output, Port C: Control
-		d_pio->write_io8(2, 0x02); // CRTKILL解除 (bit1 = 1)
+		d_pio->write_io8(3, 0xc6);
+		d_pio->write_io8(2, 0x02);
 	}
+	// PC6001V の EID_INTCHK (300us周期) を開始
+	register_event(this, EVENT_SUB_STEP, 300.0, true, &sub_event_id);
 }
 
-// PC6001のキーマトリクスから押されているキーコードを1つ取得（PC6001VX準拠）
+void SUB::write_pio_ext(uint8_t data)
+{
+	SET_WR(1);
+	d_pio->write_signal(SIG_I8255_PORT_A, data, 0xff);
+	SET_WR(0);
+	SET_WR(1);
+}
+
 uint8_t SUB::get_key_code()
 {
 	bool shift = (key_stat[0x10] != 0);
 	bool ctrl  = (key_stat[0x11] != 0);
-	bool graph = (key_stat[0x12] != 0);
 
 	// ファンクションキー (F1-F5)
 	for(int i = 0; i < 5; i++) {
@@ -121,7 +153,7 @@ uint8_t SUB::get_key_code()
 	for(int c = 'A'; c <= 'Z'; c++) {
 		if(key_stat[c]) {
 			if(ctrl) return c - 'A' + 1;
-			return shift ? (c + 0x20) : c; // PC-6001は通常大文字、Shiftで小文字
+			return shift ? (c + 0x20) : c;
 		}
 	}
 	// 数字 0-9
@@ -148,78 +180,70 @@ uint8_t SUB::get_key_code()
 	return 0;
 }
 
-#define SET_WR(v) d_pio->write_signal(SIG_I8255_PORT_C, (v) ? 0xff : 0, 0x10)
-#define SET_RD(v) d_pio->write_signal(SIG_I8255_PORT_C, (v) ? 0xff : 0, 0x40)
-
 void SUB::write_io8(uint32_t addr, uint32_t data)
 {
 	if((addr & 0xf0) == 0x90) {
+		d_pio->write_io8(addr, data);
 		if((addr & 0xff) == 0x90) {
-			if(prev_command == 0x38) {
+			// Z80 が Port A (0x90) にコマンドまたはデータを書き込んだ (PC6001V の ExtIntr 相当)
+			SET_RD(0);
+			uint8_t comm = d_pio->read_signal(SIG_I8255_PORT_A);
+			SET_RD(1);
+
+			if(cpu_status == SS_CMTO) {
 				if(rec && index < sizeof(buffer)) {
-					buffer[index++] = data;
+					buffer[index++] = comm;
 					skip = true;
 				}
-				prev_command = 0;
+				cpu_status = SS_IDLE;
 			} else {
-				switch(data) {
-				case 0x19: // CMT リード開始 (モーターON)
-					cmt_remote = true;
+				switch(comm) {
+				case 0x19: // CMT(LOAD) OPEN
+					cmt_status = LOADOPEN;
 					d_drec->write_signal(SIG_DATAREC_REMOTE, 1, 1);
 					if(play && play_ptr < play_size) {
 						if(cmt_event_id != -1) cancel_event(this, cmt_event_id);
-						register_event(this, EVENT_CMT, 1000000.0 / (baud / 10.0), false, &cmt_event_id);
+						register_event(this, EVENT_CMT, 1000000.0 / (baud / 10.0), true, &cmt_event_id);
 					}
 					break;
-				case 0x1a: // CMT リード停止 (モーターOFF)
-					cmt_remote = false;
+				case 0x1a: // CMT(LOAD) CLOSE
+					cmt_status = CMTCLOSE;
 					d_drec->write_signal(SIG_DATAREC_REMOTE, 0, 0);
 					if(cmt_event_id != -1) {
 						cancel_event(this, cmt_event_id);
 						cmt_event_id = -1;
 					}
 					break;
-				case 0x1e:
-				case 0x3e:
-					baud = 1200;
-					break;
 				case 0x1d:
 				case 0x3d:
 					baud = 600;
 					break;
+				case 0x1e:
+				case 0x3e:
+					baud = 1200;
+					break;
+				case 0x38: // CMT 1文字出力
+					cpu_status = SS_CMTO;
+					break;
 				}
-				prev_command = data;
+				prev_command = comm;
 			}
 		}
-		d_pio->write_io8(addr, data);
 	}
 }
 
 uint32_t SUB::read_io8(uint32_t addr)
 {
 	if((addr & 0xf0) == 0x90) {
-		if((addr & 0xff) == 0x90) {
-			uint8_t val = data_to_z80;
-			// CMTデータ受け渡し完了後、リモートONのままなら次の1バイトを予約する
-			if(cmt_remote && play && play_ptr < play_size) {
-				if(cmt_event_id != -1) cancel_event(this, cmt_event_id);
-				register_event(this, EVENT_CMT, 1000000.0 / (baud / 10.0), false, &cmt_event_id);
-			}
-			return val;
-		} else if((addr & 0xff) == 0x92) {
-			// Port C ステータス（Z80側がポーリングする IBF / OBF 等の準備完了ビット）
-			return 0x20;
-		}
+		return d_pio->read_io8(addr);
 	}
 	return 0xff;
 }
 
 uint32_t SUB::get_intr_ack()
 {
-	// Z80の割り込み応答時にベクタ番号（0x02:キー, 0x04:CMT）を返す
-	uint8_t vec = intr_vec;
-	intr_vec = 0;
-	return vec;
+	// Z80 が割り込み応答時に Port A からベクタ番号を読み取る
+	return d_pio->read_io8(0);
 }
 
 void SUB::event_frame()
@@ -228,13 +252,18 @@ void SUB::event_frame()
 		request_skip_frames();
 		skip = false;
 	}
-	// キー入力スキャン（CMT割り込み中でなければキー割り込みベクタ 0x02 を発生）
+	// キー入力スキャン (PC6001V の ReqKeyIntr 相当)
 	uint8_t key = get_key_code();
-	if(key != 0 && key != prev_key_code && intr_vec == 0) {
-		data_to_z80 = key;
-		intr_vec = 0x02;
-		d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
-		d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
+	if(key != 0 && key != prev_key_code) {
+		if(!(intr_flag & (IR_KEY2 | IR_KEY3))) {
+			bool is_func = (key >= 0x05 && key <= 0x14 && key != 0x0d && key != 0x08);
+			if(is_func) {
+				intr_flag |= IR_KEY2;
+			} else {
+				intr_flag |= IR_KEY3;
+			}
+			key_code = key;
+		}
 	}
 	prev_key_code = key;
 }
@@ -246,12 +275,58 @@ void SUB::event_callback(int event_id, int err)
 	} else if(event_id == EVENT_STOP) {
 		d_drec->write_signal(SIG_DATAREC_REMOTE, 0, 0);
 	} else if(event_id == EVENT_CMT) {
-		cmt_event_id = -1;
-		if(cmt_remote && play && play_ptr < play_size) {
-			data_to_z80 = play_buf[play_ptr++];
-			intr_vec = 0x04; // CMTリード割り込みベクタ
-			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
-			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
+		// PC6001V の IsCmtIntrReady() 相当: アイドル状態・LOADOPEN・IBF=0 のときだけ次をセット
+		bool ibf = ((d_pio->read_signal(SIG_I8255_PORT_C) & 0x20) != 0);
+		if(play && play_ptr < play_size && cpu_status == SS_IDLE && cmt_status == LOADOPEN && !(intr_flag & IR_CMTR) && !ibf) {
+			intr_flag |= IR_CMTR;
+			cmt_data = play_buf[play_ptr++];
+		} else if(play_ptr >= play_size && cmt_event_id != -1) {
+			cancel_event(this, cmt_event_id);
+			cmt_event_id = -1;
+		}
+	} else if(event_id == EVENT_SUB_STEP) {
+		// PC6001V (cpus.cpp) の 3段階ステートマシン (INTCHK -> VECTOR -> DATA)
+		bool ibf = ((d_pio->read_signal(SIG_I8255_PORT_C) & 0x20) != 0);
+
+		if(sub_step == STEP_INTCHK) {
+			if(cpu_status == SS_IDLE && intr_flag != 0) {
+				if(intr_flag & IR_CMTR)      cpu_status = SS_CMTR;
+				else if(intr_flag & IR_KEY2) cpu_status = SS_KEY2;
+				else if(intr_flag & IR_KEY3) cpu_status = SS_KEY3;
+
+				if(cpu_status != SS_IDLE) {
+					sub_step = STEP_VECTOR;
+				}
+			}
+		} else if(sub_step == STEP_VECTOR) {
+			// IBF == 0 (8255の入力バッファが空) になるまで待つ
+			if(!ibf) {
+				uint8_t vec = 0xff;
+				if(cpu_status == SS_CMTR)      vec = IVEC_CMT_R;
+				else if(cpu_status == SS_KEY2) vec = IVEC_KEY2;
+				else if(cpu_status == SS_KEY3) vec = IVEC_KEY3;
+
+				write_pio_ext(vec);
+				d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
+				d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
+				sub_step = STEP_DATA;
+			}
+		} else if(sub_step == STEP_DATA) {
+			// Z80 がベクタを読み取って IBF == 0 になったら実データを出力
+			if(!ibf) {
+				if(cpu_status == SS_CMTR) {
+					write_pio_ext(cmt_data);
+					intr_flag &= ~IR_CMTR;
+				} else if(cpu_status == SS_KEY2) {
+					write_pio_ext(key_code);
+					intr_flag &= ~IR_KEY2;
+				} else if(cpu_status == SS_KEY3) {
+					write_pio_ext(key_code);
+					intr_flag &= ~IR_KEY3;
+				}
+				cpu_status = SS_IDLE;
+				sub_step = STEP_INTCHK;
+			}
 		}
 	}
 }
