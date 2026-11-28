@@ -216,8 +216,10 @@ void SUB::event_callback(int event_id, int err)
 				return;
 			}
 			uint8_t data = play_buf[play_ptr++];
-			SET_WR(0);
+			// 先に PORT_A にデータをセットしてから、STB(WR) を 1 -> 0 -> 1 と動かす
+			SET_WR(1);
 			d_pio->write_signal(SIG_I8255_PORT_A, data, 0xff);
+			SET_WR(0);
 			SET_WR(1);
 			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
 			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
