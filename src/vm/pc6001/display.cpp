@@ -36,11 +36,7 @@ void DISPLAY::draw_screen()
 	d_vdp->write_signal(SIG_MC6847_GM, *vram_ptr >> 2, 2);
 	d_vdp->write_signal(SIG_MC6847_GM, *vram_ptr >> 0, 4);
 	d_vdp->write_signal(SIG_MC6847_CSS, *vram_ptr, 0x02);
-	if(*vram_ptr & 0x80) {
-		d_vdp->set_vram_ptr(vram_ptr + 0x200, 0x1800);
-	} else {
-		d_vdp->set_vram_ptr(vram_ptr, 0x1800);
-	}
+	d_vdp->set_vram_ptr(vram_ptr, 0x1800);
 	d_vdp->draw_screen();
 }
 
