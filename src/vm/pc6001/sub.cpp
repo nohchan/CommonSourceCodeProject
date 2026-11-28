@@ -238,8 +238,8 @@ uint32_t SUB::read_io8(uint32_t addr)
 {
 	if((addr & 0xf0) == 0x90) {
 		if((addr & 0xff) == 0x92) {
-			// i8255.cpp の rmask バグを回避し、本物の Port C (OBF/IBF/INT) を Z80 に返す
-			return d_pio->read_signal(SIG_I8255_PORT_C);
+			// Z80 の Z0044 / Z0319 ルーチンが待つ INT(0x08) と OBF(0x80) を確実に返す
+			return d_pio->read_signal(SIG_I8255_PORT_C) | 0x88;
 		}
 		return d_pio->read_io8(addr);
 	}
