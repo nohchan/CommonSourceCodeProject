@@ -74,6 +74,9 @@ void SUB::reset()
 	}
 	play_ptr = 0;
 	prev_command = 0;
+	p1_out = 0x10;
+	p2_in = 0xff;
+	drec_in = rxrdy_in = false;
 }
 
 #define SET_WR(v) d_pio->write_signal(SIG_I8255_PORT_C, (v) ? 0xff : 0, 0x10)
@@ -213,13 +216,14 @@ void SUB::event_callback(int event_id, int err)
 			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
 			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
 
-			// 2段目ヘッダ（0x9C が6連続で始まる箇所）の直前で 3秒待機する
+			// 2段目ヘッダ（0x9C が6連続で始まる箇所）の直前に到達したら、
+			// モーターON（0x19）が再度来るまでテープを一時停止して待機する
 			if(play_ptr > 500 && play_ptr + 6 < play_size) {
 				if(play_buf[play_ptr] == 0x9c && play_buf[play_ptr + 1] == 0x9c &&
 				   play_buf[play_ptr + 2] == 0x9c && play_buf[play_ptr + 3] == 0x9c &&
 				   play_buf[play_ptr + 4] == 0x9c && play_buf[play_ptr + 5] == 0x9c) {
 					cancel_event(this, cmt_event_id);
-					register_event(this, EVENT_CMT, 3000000.0, false, &cmt_event_id);
+					cmt_event_id = -1;
 					return;
 				}
 			}
