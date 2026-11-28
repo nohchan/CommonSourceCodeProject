@@ -83,12 +83,10 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 			} else {
 				switch(data) {
 				case 0x19:
-//					d_drec->write_signal(SIG_DATAREC_REMOTE, 1, 1);
-					register_event(this, EVENT_PLAY, 1000000.0, false, NULL);
+					register_event(this, EVENT_PLAY, 10000.0, false, NULL);
 					break;
 				case 0x1a:
-//					d_drec->write_signal(SIG_DATAREC_REMOTE, 0, 0);
-					register_event(this, EVENT_STOP, 1000000.0, false, NULL);
+					register_event(this, EVENT_STOP, 10000.0, false, NULL);
 					break;
 				case 0x1e:
 				case 0x3e:
