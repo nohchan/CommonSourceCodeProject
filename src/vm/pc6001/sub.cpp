@@ -136,12 +136,13 @@ uint8_t SUB::get_key_code()
 	bool shift = (key_stat[0x10] != 0);
 	bool ctrl  = (key_stat[0x11] != 0);
 
-	// ファンクションキー (F1-F5)
+	// ファンクションキー (F1-F5: 0xF0-0xF4 / SHIFT+F1-F5: 0xF5-0xF9)
 	for(int i = 0; i < 5; i++) {
 		if(key_stat[0x70 + i]) {
-			return (shift ? 0x10 : 0x05) + i;
+			return (shift ? 0xf5 : 0xf0) + i;
 		}
 	}
+
 	if(key_stat[0x0d]) return 0x0d; // ENTER
 	if(key_stat[0x20]) return 0x20; // SPACE
 	if(key_stat[0x1b] || key_stat[0x13]) return 0x03; // ESC / PAUSE -> STOP (0x03)
@@ -267,7 +268,14 @@ uint32_t SUB::get_intr_ack()
 			write_pio_ext(key_code);
 			intr_flag &= ~IR_KEY3;
 		} else if(cpu_status == SS_JOY) {
-			write_pio_ext(0x00);
+			uint8_t joy = 0x00;
+			if(key_stat[0x26]) joy |= 0x01; // UP
+			if(key_stat[0x28]) joy |= 0x02; // DOWN
+			if(key_stat[0x25]) joy |= 0x04; // LEFT
+			if(key_stat[0x27]) joy |= 0x08; // RIGHT
+			if(key_stat[0x20] || key_stat['Z']) joy |= 0x10; // TRIGGER 1 (SPACE / Z)
+			if(key_stat[0x10] || key_stat['X']) joy |= 0x20; // TRIGGER 2 (SHIFT / X)
+			write_pio_ext(joy);
 			intr_flag &= ~IR_JOY;
 		}
 		cpu_status = SS_IDLE;
@@ -290,7 +298,7 @@ void SUB::event_frame()
 	uint8_t key = get_key_code();
 	if(key != 0 && key != prev_key_code) {
 		if(!(intr_flag & (IR_KEY2 | IR_KEY3))) {
-			bool is_func = (key >= 0x05 && key <= 0x14 && key != 0x0d && key != 0x08);
+			bool is_func = (key >= 0xf0 && key <= 0xf9); // ← 0xF0～0xF9 を KEY2 (0x14) に振り分け
 			if(is_func) {
 				intr_flag |= IR_KEY2;
 			} else {
