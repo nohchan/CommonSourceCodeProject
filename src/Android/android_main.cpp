@@ -716,6 +716,9 @@ public:
                     vertex[9] = 1.0f;           vertex[10] = yOffset;
                 } else {
                     distance = 1.0f - abs(engine->screenInfo.bottomEmuScreenOffset);
+                    if (distance > 0.25f) {
+                        distance = 0.25f;
+                    }
                     size = distance * 0.9f;
                     xOffset = 1.0f - (distance * (id + 1));
                     vertex[0] = xOffset;        vertex[1]  = -1.0f + size;
@@ -5680,8 +5683,8 @@ void calculateScreenInfo(struct engine* engine) {
         engine->screenInfo.leftOffsetIcon   = 0;
         engine->screenInfo.rightOffsetIcon  = 0;
     }
-    // 画面下余白
-    engine->screenInfo.bottomOffsetSystem = config.screen_bottom_margin;
+    // 画面下余白（高解像度端末向けに4倍スケール：0〜1080px）
+    engine->screenInfo.bottomOffsetSystem = config.screen_bottom_margin * 4;
     // 画面サイズからシステム余白を引いたもの
     engine->screenInfo.scrWidth = deviceInfo.width;
     engine->screenInfo.scrHeight = deviceInfo.height - engine->screenInfo.topOffsetSystem - engine->screenInfo.bottomOffsetSystem;
