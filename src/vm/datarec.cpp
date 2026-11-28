@@ -1352,6 +1352,25 @@ int DATAREC::load_p6_image(bool is_p6t)
 		P6_PUT_2400HZ();
 	}
 	while((data = play_fio->Fgetc()) != EOF && remain > 0) {
+		// マルチブロックテープ対応：2本目以降の D3 x 10 ヘッダを検出したらリーダー音を挿入
+		if(data == 0xd3 && remain >= 16) {
+			long cur_pos = play_fio->Ftell();
+			uint8_t chk[9];
+			if(play_fio->Fread(chk, 9, 1) == 1) {
+				bool is_header = true;
+				for(int k = 0; k < 9; k++) {
+					if(chk[k] != 0xd3) { is_header = false; break; }
+				}
+				if(is_header) {
+					// 1本目終端の無音と、2本目開始のリーダー音(2400Hz)を挿入
+					for(int i = 0; i < 4800; i++) {
+						P6_PUT_2400HZ();
+					}
+				}
+			}
+			play_fio->Fseek(cur_pos, FILEIO_SEEK_SET);
+		}
+
 		P6_PUT_1200HZ();
 		for(int j = 0; j < 8; j++) {
 			if(data & (1 << j)) {
