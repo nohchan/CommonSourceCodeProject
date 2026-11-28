@@ -248,12 +248,17 @@ uint32_t SUB::read_io8(uint32_t addr)
 
 uint32_t SUB::get_intr_ack()
 {
-	// Z80 が割り込み応答時に Port A からベクタ番号を読み取る
+	// Z80 が割り込み応答時に Port A からベクタ番号を読み取り、割り込み要求を下げる
+	d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
 	return d_pio->read_io8(0);
 }
 
 void SUB::event_frame()
 {
+	if(d_pio && !(d_pio->read_signal(SIG_I8255_PORT_C) & 0x02)) {
+		d_pio->write_signal(SIG_I8255_PORT_C, 0x02, 0x02);
+	}
+
 	if(skip) {
 		request_skip_frames();
 		skip = false;
@@ -314,7 +319,6 @@ void SUB::event_callback(int event_id, int err)
 
 				write_pio_ext(vec);
 				d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
-				d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
 				sub_step = STEP_DATA;
 			}
 		} else if(sub_step == STEP_DATA) {
