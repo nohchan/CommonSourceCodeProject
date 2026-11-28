@@ -209,21 +209,18 @@ void SUB::event_callback(int event_id, int err)
 		d_drec->write_signal(SIG_DATAREC_REMOTE, 0, 0);
 	} else if(event_id == EVENT_CMT) {
 		if(play && play_ptr < play_size) {
+			// Z80側が前のバイトをまだ読み取っていない（Port C bit5 = IBF が 1）なら、上書きせず待機する
+			if(d_pio->read_signal(SIG_I8255_PORT_C) & 0x20) {
+				cancel_event(this, cmt_event_id);
+				register_event(this, EVENT_CMT, 100.0, false, &cmt_event_id);
+				return;
+			}
 			uint8_t data = play_buf[play_ptr++];
 			SET_WR(0);
 			d_pio->write_signal(SIG_I8255_PORT_A, data, 0xff);
 			SET_WR(1);
 			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
 			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
-
-			// 1段目のBASIC終端（500バイト以降で 0x00 が3連続した直後）で一時停止する
-			if(play_ptr > 500 && play_ptr < 1500 &&
-			   play_buf[play_ptr - 1] == 0x00 && play_buf[play_ptr - 2] == 0x00 && play_buf[play_ptr - 3] == 0x00) {
-				cancel_event(this, cmt_event_id);
-				cmt_event_id = -1;
-				play = false; // キーが押されるまで 0x19 が来ても再開させない
-				return;
-			}
 
 			// 通常のボーレート間隔で次のバイトを送る
 			cancel_event(this, cmt_event_id);
