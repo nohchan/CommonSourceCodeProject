@@ -1351,6 +1351,7 @@ int DATAREC::load_p6_image(bool is_p6t)
 	for(int i = 0; i < 2400; i++) {
 		P6_PUT_2400HZ();
 	}
+	int zero_cnt = 0;
 	while((data = play_fio->Fgetc()) != EOF && remain > 0) {
 		// マルチブロックテープ対応：2本目以降の D3 x 10 ヘッダを検出したらリーダー音を挿入
 		if(data == 0xd3 && remain >= 16) {
@@ -1383,6 +1384,18 @@ int DATAREC::load_p6_image(bool is_p6t)
 		P6_PUT_2400HZ_X2();
 		P6_PUT_2400HZ_X2();
 		remain--;
+
+		// 汎用マルチブロック対応：BASIC終端（0x00が3連続）の直後にデータが続く場合、リーダー音を挿入
+		if(data == 0x00) {
+			zero_cnt++;
+			if(zero_cnt == 3 && remain > 16) {
+				for(int i = 0; i < 9600; i++) {
+					P6_PUT_2400HZ();
+				}
+			}
+		} else {
+			zero_cnt = 0;
+		}
 	}
 #if 1
 	for(int i = 0; i < 16; i++) {
