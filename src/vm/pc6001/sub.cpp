@@ -216,16 +216,13 @@ void SUB::event_callback(int event_id, int err)
 			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
 			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
 
-			// 2段目ヘッダ（0x9C が6連続で始まる箇所）の直前に到達したら、
-			// モーターON（0x19）が再度来るまでテープを一時停止して待機する
-			if(play_ptr > 500 && play_ptr + 6 < play_size) {
-				if(play_buf[play_ptr] == 0x9c && play_buf[play_ptr + 1] == 0x9c &&
-				   play_buf[play_ptr + 2] == 0x9c && play_buf[play_ptr + 3] == 0x9c &&
-				   play_buf[play_ptr + 4] == 0x9c && play_buf[play_ptr + 5] == 0x9c) {
-					cancel_event(this, cmt_event_id);
-					cmt_event_id = -1;
-					return;
-				}
+			// 1段目のBASIC終端（500バイト以降で 0x00 が3連続した直後）で一時停止する
+			if(play_ptr > 500 && play_ptr < 1500 &&
+			   play_buf[play_ptr - 1] == 0x00 && play_buf[play_ptr - 2] == 0x00 && play_buf[play_ptr - 3] == 0x00) {
+				cancel_event(this, cmt_event_id);
+				cmt_event_id = -1;
+				play = false; // キーが押されるまで 0x19 が来ても再開させない
+				return;
 			}
 
 			// 通常のボーレート間隔で次のバイトを送る

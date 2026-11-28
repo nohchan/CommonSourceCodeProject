@@ -578,9 +578,9 @@ void VM::play_tape(int drv, const _TCHAR* file_path)
 		// if machine already starts remote, start playing now
 		push_play(drv);
 	}
-//	if(support_sub_cpu) {
-//		sub->play_tape(file_path);
-//	}
+	if(support_sub_cpu) {
+		sub->play_tape(file_path);
+	}
 }
 
 void VM::rec_tape(int drv, const _TCHAR* file_path)
