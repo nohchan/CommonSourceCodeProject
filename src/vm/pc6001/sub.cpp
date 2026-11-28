@@ -112,10 +112,10 @@ void SUB::reset()
 	cmt_data = 0;
 	prev_key_code = 0;
 
-	// 8255 PIO 初期化 (Mode 2) と CRTKILL 解除
+	// 8255 PIO 初期化 (Mode 2) と CRTKILL 解除 (PC6001V pd8255.cpp 準拠)
 	if(d_pio) {
-		d_pio->write_io8(3, 0xc6);
-		d_pio->write_io8(2, 0x02);
+		d_pio->write_io8(3, 0xc6); // Mode 2 設定
+		d_pio->write_io8(2, 0x8a); // OBF(0x80) | INT(0x08) | CRTKILL解除(0x02)
 	}
 	// PC6001V の EID_INTCHK (300us周期) を開始
 	register_event(this, EVENT_SUB_STEP, 300.0, true, &sub_event_id);
@@ -235,6 +235,10 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 uint32_t SUB::read_io8(uint32_t addr)
 {
 	if((addr & 0xf0) == 0x90) {
+		if((addr & 0xff) == 0x92) {
+			// i8255.cpp の rmask バグを回避し、本物の Port C (OBF/IBF/INT) を Z80 に返す
+			return d_pio->read_signal(SIG_I8255_PORT_C);
+		}
 		return d_pio->read_io8(addr);
 	}
 	return 0xff;
