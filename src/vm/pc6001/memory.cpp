@@ -153,12 +153,18 @@ void MEMORY::reset()
 void MEMORY::update_bank()
 {
 #if defined(_PC6001)
-	read_bank[0] = BASICROM;
-	read_bank[1] = BASICROM + 0x2000;
-	read_bank[2] = EXTROM1;
-	read_bank[3] = CGSW93 ? CGROM1 : EXTROM2;
-	for(int i = 4; i < 8; i++) read_bank[i] = RAM + i * 0x2000;
-
+	const uint8_t* init_banks[4] = {
+		BASICROM,
+		BASICROM + 0x2000,
+		EXTROM1,
+		(CGSW93 && !inserted) ? CGROM1 : EXTROM2
+	};
+	for(int i = 0; i < 4; i++) {
+		read_bank[i] = const_cast<uint8_t*>(init_banks[i]);
+	}
+	for(int i = 4; i < 8; i++) {
+		read_bank[i] = RAM + i * 0x2000;
+	}
 	for(int i = 0; i < 8; i++) {
 		write_bank[i] = RAM + i * 0x2000;
 		write_enable[i] = (i >= 4) || (i >= 2 && !inserted);
@@ -453,7 +459,11 @@ void MEMORY::open_cart(const _TCHAR* file_path)
 {
 	FILEIO* fio = new FILEIO();
 	if(fio->Fopen(file_path, FILEIO_READ_BINARY)) {
-		fio->Fread(EXTROM, 0x4000, 1);
+		memset(EXTROM, 0xff, 0x4000);
+		int size = fio->Fread(EXTROM, 1, 0x4000);
+		if(size > 0 && size <= 0x2000) {
+			memcpy(EXTROM + 0x2000, EXTROM, 0x2000);
+		}
 		fio->Fclose();
 		EXTROM1 = EXTROM;
 		EXTROM2 = EXTROM + 0x2000;

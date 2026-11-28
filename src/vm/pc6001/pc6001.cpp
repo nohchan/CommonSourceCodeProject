@@ -155,6 +155,7 @@ VM::VM(EMU* parent_emu) : VM_TEMPLATE(parent_emu)
 #ifdef USE_DEBUGGER
 		cpu_sub->set_context_debugger(new DEBUGGER(this, emu));
 #endif
+		sub->set_context_cpu(cpu); // ← この1行を追加
 		sub->set_context_pio(pio_sub);
 		sub->set_context_drec(drec);
 		sub->set_context_timer(timer);
@@ -571,21 +572,14 @@ uint32_t VM::is_floppy_disk_accessed()
 
 void VM::play_tape(int drv, const _TCHAR* file_path)
 {
+	bool remote = drec->get_remote();
+
+	if(drec->play_tape(file_path) && remote) {
+		// if machine already starts remote, start playing now
+		push_play(drv);
+	}
 	if(support_sub_cpu) {
-		// support both p6/p6t and wav
-#if 1
-		bool remote = drec->get_remote();
-		
-		if(drec->play_tape(file_path) && remote) {
-			// if machine already sets remote on, start playing now
-			push_play(drv);
-		}
-#else
-		sub->play_tape(file_path);	// temporary
-#endif
-//	} else {
-//		// support only p6/p6t
-//		psub->play_tape(file_path);
+		sub->play_tape(file_path);
 	}
 }
 

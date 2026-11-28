@@ -26,22 +26,25 @@ class FILEIO;
 class SUB : public DEVICE
 {
 private:
-	DEVICE *d_pio, *d_drec, *d_timer;
+	DEVICE *d_pio, *d_drec, *d_timer, *d_cpu;
 	const uint8_t* key_stat;
 	int p1_out, p2_in;
 	bool drec_in, rxrdy_in;
 	bool update_key;
 	
 	FILEIO* fio;
-	bool rec, is_wav, is_p6t;
+	bool play, rec, is_wav, is_p6t;
 	_TCHAR rec_file_path[_MAX_PATH];
-	int prev_command, baud, index;
+	int prev_command, baud, index, play_size, play_ptr;
+	int cmt_event_id;
 	bool skip;
 	uint8_t buffer[0x10000];
+	uint8_t play_buf[0x20000];
 	
 public:
 	SUB(VM_TEMPLATE* parent_vm, EMU* parent_emu) : DEVICE(parent_vm, parent_emu)
 	{
+		d_cpu = NULL;
 		set_device_name(_T("Sub System"));
 	}
 	~SUB() {}
@@ -59,6 +62,10 @@ public:
 	bool process_state(FILEIO* state_fio, bool loading);
 	
 	// unique functions
+	void set_context_cpu(DEVICE* device)
+	{
+		d_cpu = device;
+	}
 	void set_context_pio(DEVICE* device)
 	{
 		d_pio = device;
@@ -71,15 +78,12 @@ public:
 	{
 		d_timer = device;
 	}
-	bool play_tape(const _TCHAR* file_path)
-	{
-		return false;
-	}
+	bool play_tape(const _TCHAR* file_path);
 	bool rec_tape(const _TCHAR* file_path);
 	void close_tape();
 	bool is_tape_inserted()
 	{
-		return rec;
+		return play || rec;
 	}
 };
 #endif

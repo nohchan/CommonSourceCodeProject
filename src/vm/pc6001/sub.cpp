@@ -19,6 +19,10 @@
 
 #define EVENT_PLAY	0
 #define EVENT_STOP	1
+#define EVENT_CMT	2
+// ファイル上部の #define 付近に追加
+#define TMP_BUF_SIZE	1024
+
 
 static const uint8_t key_matrix[16][8] = {
 	{0x00,	0x11,	0x10,	0x12,	0x00,	0x00,	0x00,	0x00},
@@ -30,7 +34,7 @@ static const uint8_t key_matrix[16][8] = {
 	{0x36,	0x59,	0x48,	0x4e,	0xbd,	0xde,	0x73,	0x30},
 	{0x37,	0x55,	0x4a,	0x4d,	0x00,	0xdc,	0x74,	0x00},
 	{0x0d,	0x13,	0x26,	0x28,	0x27,	0x25,	0x09,	0x1b},
-	{0x15,	0x2d,	0x2e,	0x23,	0x24,	0x00,	0x00,	0x00},	// ROT=END
+	{0x15,	0x2d,	0x2e,	0x23,	0x24,	0x00,	0x00,	0x00},
 	{0x00,	0x00,	0x00,	0x00,	0x00,	0x00,	0x00,	0x00},
 	{0x00,	0x00,	0x00,	0x00,	0x00,	0x00,	0x00,	0x00},
 	{0x00,	0x00,	0x00,	0x00,	0x00,	0x00,	0x00,	0x00},
@@ -42,7 +46,10 @@ static const uint8_t key_matrix[16][8] = {
 void SUB::initialize()
 {
 	fio = new FILEIO();
-	rec = false;
+	play = rec = false;
+	play_size = play_ptr = 0;
+	cmt_event_id = -1;
+	baud = 1200;
 	
 	key_stat = emu->get_key_buffer();
 	p1_out = 0x10;
@@ -61,7 +68,11 @@ void SUB::release()
 
 void SUB::reset()
 {
-	close_tape();
+	if(cmt_event_id != -1) {
+		cancel_event(this, cmt_event_id);
+		cmt_event_id = -1;
+	}
+	play_ptr = 0;
 	prev_command = 0;
 }
 
@@ -70,7 +81,6 @@ void SUB::reset()
 
 void SUB::write_io8(uint32_t addr, uint32_t data)
 {
-	// FIXME: this function is referred from both 80c48 and z80
 	if((addr & 0xf0) == 0x90) {
 		// Z80
 		if((addr & 0xff) == 0x90) {
@@ -84,9 +94,17 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 				switch(data) {
 				case 0x19:
 					d_drec->write_signal(SIG_DATAREC_REMOTE, 1, 1);
+					if(play && play_ptr < play_size) {
+						if(cmt_event_id != -1) cancel_event(this, cmt_event_id);
+						register_event(this, EVENT_CMT, 1000000.0 / (baud / 10.0), true, &cmt_event_id);
+					}
 					break;
 				case 0x1a:
 					d_drec->write_signal(SIG_DATAREC_REMOTE, 0, 0);
+					if(cmt_event_id != -1) {
+						cancel_event(this, cmt_event_id);
+						cmt_event_id = -1;
+					}
 					break;
 				case 0x1e:
 				case 0x3e:
@@ -109,14 +127,15 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 				update_key = true;
 			}
 			p1_out = data;
-//			d_drec->write_signal(SIG_DATAREC_MIC, data, 0x20);
 			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, ~data, 0x80);
 			break;
 		default:
-			SET_WR(1);
-			SET_WR(0);
-			SET_WR(1);
-			d_pio->write_signal(SIG_I8255_PORT_A, data, 0xff);
+			if(cmt_event_id == -1) {
+				SET_WR(1);
+				SET_WR(0);
+				SET_WR(1);
+				d_pio->write_signal(SIG_I8255_PORT_A, data, 0xff);
+			}
 			break;
 		}
 	}
@@ -124,7 +143,6 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 
 uint32_t SUB::read_io8(uint32_t addr)
 {
-	// FIXME: this function is referred from both 80c48 and z80
 	if((addr & 0xf0) == 0x90) {
 		// Z80
 		if((addr & 0xff) == 0x90) {
@@ -150,12 +168,9 @@ uint32_t SUB::read_io8(uint32_t addr)
 			if(p1_out & 0x10) {
 				return p2_in;
 			} else {
-				// bit3: signal from datarec
-				// bit1: rxrdy from rs-232c
 				return (rxrdy_in ? 2 : 0) | (drec_in ? 8 : 0) | (p2_in & 0xf0);
 			}
 		case MCS48_PORT_T0:
-			// PC5 -> T0
 			return (d_pio->read_signal(SIG_I8255_PORT_C) >> 5) & 1;
 		default:
 			{
@@ -189,9 +204,20 @@ void SUB::event_callback(int event_id, int err)
 		d_drec->write_signal(SIG_DATAREC_REMOTE, 1, 1);
 	} else if(event_id == EVENT_STOP) {
 		d_drec->write_signal(SIG_DATAREC_REMOTE, 0, 0);
+	} else if(event_id == EVENT_CMT) {
+		if(play && play_ptr < play_size) {
+			uint8_t data = play_buf[play_ptr++];
+			SET_WR(1);
+			SET_WR(0);
+			SET_WR(1);
+			d_pio->write_signal(SIG_I8255_PORT_A, data, 0xff);
+			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
+		} else if(cmt_event_id != -1) {
+			cancel_event(this, cmt_event_id);
+			cmt_event_id = -1;
+		}
 	}
 }
-
 void SUB::write_signal(int id, uint32_t data, uint32_t mask)
 {
 	if(id == SIG_SUB_DATAREC) {
@@ -199,6 +225,40 @@ void SUB::write_signal(int id, uint32_t data, uint32_t mask)
 	} else if(id == SIG_SUB_RXRDY) {
 		rxrdy_in = ((data & mask) != 0);
 	}
+}
+
+bool SUB::play_tape(const _TCHAR* file_path)
+{
+	close_tape();
+
+	if(check_file_extension(file_path, _T(".wav"))) {
+		return false;
+	}
+	FILEIO* pfio = new FILEIO();
+	if(pfio->Fopen(file_path, FILEIO_READ_BINARY)) {
+		pfio->Fseek(0, FILEIO_SEEK_END);
+		int fsize = (int)pfio->Ftell();
+		pfio->Fseek(0, FILEIO_SEEK_SET);
+
+		if(fsize > 0 && fsize <= (int)sizeof(play_buf)) {
+			pfio->Fread(play_buf, fsize, 1);
+			play_size = fsize;
+			play_ptr = 0;
+
+			// P6T format check (strip footer metadata if present)
+			if(check_file_extension(file_path, _T(".p6t")) && fsize >= 4) {
+				uint32_t data_len = play_buf[fsize - 4] | (play_buf[fsize - 3] << 8) |
+				                    (play_buf[fsize - 2] << 16) | (play_buf[fsize - 1] << 24);
+				if(data_len > 0 && (int)data_len < fsize) {
+					play_size = (int)data_len;
+				}
+			}
+			play = true;
+		}
+		pfio->Fclose();
+	}
+	delete pfio;
+	return play;
 }
 
 bool SUB::rec_tape(const _TCHAR* file_path)
@@ -215,19 +275,19 @@ bool SUB::rec_tape(const _TCHAR* file_path)
 	return rec;
 }
 
-static const uint8_t pulse_1200hz[40] = {
+static const uint8_t pulse_1200hz[] = {
 	0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,
 	0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,
 	0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
 	0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
 };
 
-static const uint8_t pulse_2400hz[20] = {
+static const uint8_t pulse_2400hz[] = {
 	0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,
 	0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
 };
 
-static const uint8_t pulse_2400hz_x2[40] = {
+static const uint8_t pulse_2400hz_x2[] = {
 	0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,
 	0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
 	0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,
@@ -236,6 +296,13 @@ static const uint8_t pulse_2400hz_x2[40] = {
 
 void SUB::close_tape()
 {
+	if(cmt_event_id != -1) {
+		cancel_event(this, cmt_event_id);
+		cmt_event_id = -1;
+	}
+	play = false;
+	play_size = play_ptr = 0;
+
 	if(fio->IsOpened()) {
 		if(rec) {
 			if(is_wav) {
@@ -262,7 +329,6 @@ void SUB::close_tape()
 					fio->Fwrite((void *)pulse_2400hz_x2, sizeof(pulse_2400hz_x2), 1);
 					fio->Fwrite((void *)pulse_2400hz_x2, sizeof(pulse_2400hz_x2), 1);
 				}
-	//			for(int i = 0; i < 1280; i++) {
 				for(int i = 0; i < 2400; i++) {
 					fio->Fwrite((void *)pulse_2400hz, sizeof(pulse_2400hz), 1);
 				}
@@ -279,7 +345,6 @@ void SUB::close_tape()
 					fio->Fwrite((void *)pulse_2400hz_x2, sizeof(pulse_2400hz_x2), 1);
 					fio->Fwrite((void *)pulse_2400hz_x2, sizeof(pulse_2400hz_x2), 1);
 				}
-#if 1
 				for(int i = 0; i < 16; i++) {
 					fio->Fwrite((void *)pulse_1200hz, sizeof(pulse_1200hz), 1);
 					for(int j = 0; j < 8; j++) {
@@ -289,7 +354,6 @@ void SUB::close_tape()
 					fio->Fwrite((void *)pulse_2400hz_x2, sizeof(pulse_2400hz_x2), 1);
 					fio->Fwrite((void *)pulse_2400hz_x2, sizeof(pulse_2400hz_x2), 1);
 				}
-#endif
 				uint32_t length = fio->Ftell();
 				
 				memcpy(wav_header.riff_chunk.id, "RIFF", 4);
@@ -359,7 +423,7 @@ void SUB::close_tape()
 	rec = false;
 }
 
-#define STATE_VERSION	1
+#define STATE_VERSION	2
 
 bool SUB::process_state(FILEIO* state_fio, bool loading)
 {
@@ -374,6 +438,7 @@ bool SUB::process_state(FILEIO* state_fio, bool loading)
 	state_fio->StateValue(drec_in);
 	state_fio->StateValue(rxrdy_in);
 	state_fio->StateValue(update_key);
+	state_fio->StateValue(play);
 	state_fio->StateValue(rec);
 	state_fio->StateValue(is_wav);
 	state_fio->StateValue(is_p6t);
@@ -383,7 +448,8 @@ bool SUB::process_state(FILEIO* state_fio, bool loading)
 		if(rec) {
 			fio->Fopen(rec_file_path, FILEIO_READ_WRITE_NEW_BINARY);
 			while(length_tmp != 0) {
-				uint8_t buffer_tmp[1024];
+			// 411行目と424行目の2箇所を以下に修正
+				uint8_t buffer_tmp[TMP_BUF_SIZE];
 				int length_rw = min(length_tmp, (int)sizeof(buffer_tmp));
 				state_fio->Fread(buffer_tmp, length_rw, 1);
 				if(fio->IsOpened()) {
@@ -398,7 +464,8 @@ bool SUB::process_state(FILEIO* state_fio, bool loading)
 			fio->Fseek(0, FILEIO_SEEK_SET);
 			state_fio->FputInt32_LE(length_tmp);
 			while(length_tmp != 0) {
-				uint8_t buffer_tmp[1024];
+				// 411行目と424行目の2箇所を以下に修正
+				uint8_t buffer_tmp[TMP_BUF_SIZE];
 				int length_rw = min(length_tmp, (int)sizeof(buffer_tmp));
 				fio->Fread(buffer_tmp, length_rw, 1);
 				state_fio->Fwrite(buffer_tmp, length_rw, 1);
@@ -411,8 +478,11 @@ bool SUB::process_state(FILEIO* state_fio, bool loading)
 	state_fio->StateValue(prev_command);
 	state_fio->StateValue(baud);
 	state_fio->StateValue(index);
+	state_fio->StateValue(play_size);
+	state_fio->StateValue(play_ptr);
+	state_fio->StateValue(cmt_event_id);
 	state_fio->StateValue(skip);
 	state_fio->StateArray(buffer, sizeof(buffer), 1);
+	state_fio->StateArray(play_buf, sizeof(play_buf), 1);
 	return true;
 }
-
