@@ -189,6 +189,8 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 			SET_RD(0);
 			uint8_t comm = d_pio->read_signal(SIG_I8255_PORT_A);
 			SET_RD(1);
+			// サブCPUが受け取り完了したので、次の書き込み用に OBF(0x80) と INT(0x08) を復帰させる
+			d_pio->write_signal(SIG_I8255_PORT_C, 0x88, 0x88);
 
 			if(cpu_status == SS_CMTO) {
 				if(rec && index < sizeof(buffer)) {
