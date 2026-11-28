@@ -115,7 +115,7 @@ void SUB::reset()
 	// 8255 PIO 初期化 (Mode 2) と CRTKILL 解除 (PC6001V pd8255.cpp 準拠)
 	if(d_pio) {
 		d_pio->write_io8(3, 0xc6); // Mode 2 設定
-		d_pio->write_io8(2, 0x8a); // OBF(0x80) | INT(0x08) | CRTKILL解除(0x02)
+		d_pio->write_signal(SIG_I8255_PORT_C, 0x8a, 0xff); // OBF | INT | CRTKILL解除
 	}
 	// PC6001V の EID_INTCHK (300us周期) を開始
 	register_event(this, EVENT_SUB_STEP, 300.0, true, &sub_event_id);
@@ -185,11 +185,9 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 	if((addr & 0xf0) == 0x90) {
 		d_pio->write_io8(addr, data);
 		if((addr & 0xff) == 0x90) {
-			// Z80 が Port A (0x90) にコマンドまたはデータを書き込んだ (PC6001V の ExtIntr 相当)
+			uint8_t comm = data & 0xff;
 			SET_RD(0);
-			uint8_t comm = d_pio->read_signal(SIG_I8255_PORT_A);
 			SET_RD(1);
-			// サブCPUが受け取り完了したので、次の書き込み用に OBF(0x80) と INT(0x08) を復帰させる
 			d_pio->write_signal(SIG_I8255_PORT_C, 0x88, 0x88);
 
 			if(cpu_status == SS_CMTO) {
