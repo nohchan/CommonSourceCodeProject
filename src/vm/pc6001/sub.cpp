@@ -29,7 +29,8 @@ enum {
 	SS_CMTR,
 	SS_KEY2,
 	SS_KEY3,
-	SS_CMTO
+	SS_CMTO,
+	SS_JOY   // ← 追加
 };
 
 enum {
@@ -47,6 +48,7 @@ enum {
 #define IR_CMTR		0x0004
 #define IR_KEY2		0x0010
 #define IR_KEY3		0x0020
+#define IR_JOY		0x0080   // ← 追加
 
 #define IVEC_KEY3	0x02
 #define IVEC_CMT_R	0x08
@@ -198,6 +200,9 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 				cpu_status = SS_IDLE;
 			} else {
 				switch(comm) {
+				case 0x06: // STICK, STRIG (起動直後にもZ80から呼ばれる)
+					intr_flag |= IR_JOY;
+					break;
 				case 0x19: // CMT(LOAD) OPEN
 					cmt_status = LOADOPEN;
 					d_drec->write_signal(SIG_DATAREC_REMOTE, 1, 1);
@@ -248,7 +253,27 @@ uint32_t SUB::get_intr_ack()
 {
 	// Z80 が割り込み応答時に Port A からベクタ番号を読み取り、割り込み要求を下げる
 	d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
-	return d_pio->read_io8(0);
+	uint32_t vec = d_pio->read_io8(0);
+
+	// ベクタを受け取った直後に、対応する実データを Port A にセットして Z80 の IN A,(0x90) に備える
+	if(sub_step == STEP_DATA) {
+		if(cpu_status == SS_CMTR) {
+			write_pio_ext(cmt_data);
+			intr_flag &= ~IR_CMTR;
+		} else if(cpu_status == SS_KEY2) {
+			write_pio_ext(key_code);
+			intr_flag &= ~IR_KEY2;
+		} else if(cpu_status == SS_KEY3) {
+			write_pio_ext(key_code);
+			intr_flag &= ~IR_KEY3;
+		} else if(cpu_status == SS_JOY) {
+			write_pio_ext(0x00);
+			intr_flag &= ~IR_JOY;
+		}
+		cpu_status = SS_IDLE;
+		sub_step = STEP_INTCHK;
+	}
+	return vec;
 }
 
 void SUB::event_frame()
@@ -294,12 +319,10 @@ void SUB::event_callback(int event_id, int err)
 			cmt_event_id = -1;
 		}
 	} else if(event_id == EVENT_SUB_STEP) {
-		// PC6001V (cpus.cpp) の 3段階ステートマシン (INTCHK -> VECTOR -> DATA)
-		bool ibf = ((d_pio->read_signal(SIG_I8255_PORT_C) & 0x20) != 0);
-
 		if(sub_step == STEP_INTCHK) {
 			if(cpu_status == SS_IDLE && intr_flag != 0) {
-				if(intr_flag & IR_CMTR)      cpu_status = SS_CMTR;
+				if(intr_flag & IR_JOY)       cpu_status = SS_JOY;
+				else if(intr_flag & IR_CMTR) cpu_status = SS_CMTR;
 				else if(intr_flag & IR_KEY2) cpu_status = SS_KEY2;
 				else if(intr_flag & IR_KEY3) cpu_status = SS_KEY3;
 
@@ -308,33 +331,15 @@ void SUB::event_callback(int event_id, int err)
 				}
 			}
 		} else if(sub_step == STEP_VECTOR) {
-			// IBF == 0 (8255の入力バッファが空) になるまで待つ
-			if(!ibf) {
-				uint8_t vec = 0xff;
-				if(cpu_status == SS_CMTR)      vec = IVEC_CMT_R;
-				else if(cpu_status == SS_KEY2) vec = IVEC_KEY2;
-				else if(cpu_status == SS_KEY3) vec = IVEC_KEY3;
+			uint8_t vec = 0xff;
+			if(cpu_status == SS_JOY)       vec = 0x16; // IVEC_JOY
+			else if(cpu_status == SS_CMTR) vec = IVEC_CMT_R;
+			else if(cpu_status == SS_KEY2) vec = IVEC_KEY2;
+			else if(cpu_status == SS_KEY3) vec = IVEC_KEY3;
 
-				write_pio_ext(vec);
-				d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
-				sub_step = STEP_DATA;
-			}
-		} else if(sub_step == STEP_DATA) {
-			// Z80 がベクタを読み取って IBF == 0 になったら実データを出力
-			if(!ibf) {
-				if(cpu_status == SS_CMTR) {
-					write_pio_ext(cmt_data);
-					intr_flag &= ~IR_CMTR;
-				} else if(cpu_status == SS_KEY2) {
-					write_pio_ext(key_code);
-					intr_flag &= ~IR_KEY2;
-				} else if(cpu_status == SS_KEY3) {
-					write_pio_ext(key_code);
-					intr_flag &= ~IR_KEY3;
-				}
-				cpu_status = SS_IDLE;
-				sub_step = STEP_INTCHK;
-			}
+			write_pio_ext(vec);
+			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
+			sub_step = STEP_DATA;
 		}
 	}
 }
