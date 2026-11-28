@@ -194,7 +194,16 @@ uint32_t SUB::read_io8(uint32_t addr)
 
 uint32_t SUB::get_intr_ack()
 {
-	return d_pio->read_io8(0);
+    uint32_t vec = d_pio->read_io8(0);
+    // ベクタ 0x04（CMTリード割り込み）をZ80に渡したら、直後に本物のテープデータ1バイトをPort Aにセットする
+    if(vec == 0x04 && play && play_ptr < play_size) {
+        uint8_t data = play_buf[play_ptr++];
+        SET_WR(1);
+        d_pio->write_signal(SIG_I8255_PORT_A, data, 0xff);
+        SET_WR(0);
+        SET_WR(1);
+    }
+    return vec;
 }
 
 void SUB::event_frame()
@@ -215,14 +224,14 @@ void SUB::event_callback(int event_id, int err)
 	} else if(event_id == EVENT_CMT) {
     	cmt_event_id = -1;
     	if(play && play_ptr < play_size) {
-        	uint8_t data = play_buf[play_ptr++];
+        	// まず CMT受信割り込みベクタ(0x04) をPort AにセットしてZ80へ割り込みを通知する
         	SET_WR(1);
-        	d_pio->write_signal(SIG_I8255_PORT_A, data, 0xff);
-        	SET_WR(0);
+        	d_pio->write_signal(SIG_I8255_PORT_A, 0x04, 0xff);
+       		SET_WR(0);
         	SET_WR(1);
         	d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
         	d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
-	    }
+    	}
 	}
 }
 void SUB::write_signal(int id, uint32_t data, uint32_t mask)
