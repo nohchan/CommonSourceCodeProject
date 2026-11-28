@@ -83,10 +83,10 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 			} else {
 				switch(data) {
 				case 0x19:
-					register_event(this, EVENT_PLAY, 10000.0, false, NULL);
+					d_drec->write_signal(SIG_DATAREC_REMOTE, 1, 1);
 					break;
 				case 0x1a:
-					register_event(this, EVENT_STOP, 10000.0, false, NULL);
+					d_drec->write_signal(SIG_DATAREC_REMOTE, 0, 0);
 					break;
 				case 0x1e:
 				case 0x3e:
@@ -158,10 +158,12 @@ uint32_t SUB::read_io8(uint32_t addr)
 			// PC5 -> T0
 			return (d_pio->read_signal(SIG_I8255_PORT_C) >> 5) & 1;
 		default:
-			SET_RD(1);
-			SET_RD(0);
-			SET_RD(1);
-			return d_pio->read_signal(SIG_I8255_PORT_A);
+			{
+				SET_RD(0);
+				uint32_t val = d_pio->read_signal(SIG_I8255_PORT_A);
+				SET_RD(1);
+				return val;
+			}
 		}
 	}
 	return 0xff;

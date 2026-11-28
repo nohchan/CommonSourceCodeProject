@@ -151,6 +151,7 @@ VM::VM(EMU* parent_emu) : VM_TEMPLATE(parent_emu)
 		event->set_context_sound(drec->get_context_noise_fast());
 		cpu_sub->set_context_mem(new MCS48MEM(this, emu));
 		cpu_sub->set_context_io(sub);
+		cpu_sub->set_context_intr(sub); // ← この1行を追加
 #ifdef USE_DEBUGGER
 		cpu_sub->set_context_debugger(new DEBUGGER(this, emu));
 #endif
