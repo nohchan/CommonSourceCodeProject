@@ -212,6 +212,21 @@ void SUB::event_callback(int event_id, int err)
 			SET_WR(1);
 			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
 			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
+
+			// 2段目ヘッダ（0x9C が6連続で始まる箇所）の直前で 3秒待機する
+			if(play_ptr > 500 && play_ptr + 6 < play_size) {
+				if(play_buf[play_ptr] == 0x9c && play_buf[play_ptr + 1] == 0x9c &&
+				   play_buf[play_ptr + 2] == 0x9c && play_buf[play_ptr + 3] == 0x9c &&
+				   play_buf[play_ptr + 4] == 0x9c && play_buf[play_ptr + 5] == 0x9c) {
+					cancel_event(this, cmt_event_id);
+					register_event(this, EVENT_CMT, 3000000.0, false, &cmt_event_id);
+					return;
+				}
+			}
+
+			// 通常のボーレート間隔で次のバイトを送る
+			cancel_event(this, cmt_event_id);
+			register_event(this, EVENT_CMT, 1000000.0 / (baud / 10.0), false, &cmt_event_id);
 		} else if(cmt_event_id != -1) {
 			cancel_event(this, cmt_event_id);
 			cmt_event_id = -1;
