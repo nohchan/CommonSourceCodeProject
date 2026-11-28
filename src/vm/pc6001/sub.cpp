@@ -254,7 +254,7 @@ bool SUB::play_tape(const _TCHAR* file_path)
 				}
 			}
 			play = true;
-			if(d_drec && d_drec->get_remote()) {
+			if(d_drec && ((DATAREC *)d_drec)->get_remote()) {
 				if(cmt_event_id != -1) cancel_event(this, cmt_event_id);
 				register_event(this, EVENT_CMT, 1000000.0 / (baud / 10.0), true, &cmt_event_id);
 			}
