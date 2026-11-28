@@ -87,6 +87,12 @@ void SUB::reset()
 	intr_vec = 0;
 	data_to_z80 = 0xff;
 	prev_key_code = 0;
+
+	// PC6001VX準拠：本来SUBCPU.60が起動時に行う8255 PIO初期化（Mode 2）とCRT有効化
+	if(d_pio) {
+		d_pio->write_io8(3, 0xc6); // Port A: Mode 2, Port B: Output, Port C: Control
+		d_pio->write_io8(2, 0x02); // CRTKILL解除 (bit1 = 1)
+	}
 }
 
 // PC6001のキーマトリクスから押されているキーコードを1つ取得（PC6001VX準拠）
