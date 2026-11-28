@@ -22,7 +22,8 @@ class DISPLAY : public DEVICE
 private:
 	MC6847 *d_vdp;
 	TIMER *d_timer;
-	
+	DEVICE *d_cpu; // ← ここに追加
+
 	uint8_t *ram_ptr;
 	uint8_t *vram_ptr;
 	
@@ -50,6 +51,10 @@ public:
 	void set_context_timer(TIMER* device)
 	{
 		d_timer = device;
+	}
+	void set_context_cpu(DEVICE* device) // ← ここから4行追加
+	{
+		d_cpu = device;
 	}
 	void draw_screen();
 };

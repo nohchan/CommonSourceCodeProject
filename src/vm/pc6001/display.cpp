@@ -42,7 +42,24 @@ void DISPLAY::draw_screen()
 		d_vdp->set_vram_ptr(vram_ptr, 0x1800);
 	}
 	d_vdp->draw_screen();
+
+	// 診断用：画面左上にZ80の現在アドレス(PC)の16ビットを白(1)/赤(0)で表示
+	if(d_cpu) {
+		uint32_t pc = d_cpu->get_pc();
+		for(int bit = 0; bit < 16; bit++) {
+			scrntype_t col = (pc & (0x8000 >> bit)) ? RGB_COLOR(255, 255, 255) : RGB_COLOR(255, 0, 0);
+			for(int y = 0; y < 12; y++) {
+				scrntype_t* dest = emu->get_screen_buffer(y);
+				if(dest) {
+					for(int x = bit * 16; x < (bit + 1) * 16; x++) {
+						dest[x] = col;
+					}
+				}
+			}
+		}
+	}
 }
+
 
 #define STATE_VERSION	1
 
