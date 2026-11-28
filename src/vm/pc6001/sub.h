@@ -40,6 +40,13 @@ private:
 	bool skip;
 	uint8_t buffer[0x10000];
 	uint8_t play_buf[0x20000];
+
+	// PC6001VX方式：サブCPUステートマシン用変数
+	bool cmt_remote;
+	uint8_t intr_vec;
+	uint8_t data_to_z80;
+	uint8_t prev_key_code;
+	uint8_t get_key_code();
 	
 public:
 	SUB(VM_TEMPLATE* parent_vm, EMU* parent_emu) : DEVICE(parent_vm, parent_emu)

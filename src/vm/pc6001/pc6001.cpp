@@ -144,7 +144,7 @@ VM::VM(EMU* parent_emu) : VM_TEMPLATE(parent_emu)
 		drec->set_context_noise_play(new NOISE(this, emu));
 		drec->set_context_noise_stop(new NOISE(this, emu));
 		drec->set_context_noise_fast(new NOISE(this, emu));
-		event->set_context_cpu(cpu_sub, 8000000);
+//		event->set_context_cpu(cpu_sub, 8000000); // ← PC6001VX方式：8048の直接実行を止めてsub.cppに一本化
 		event->set_context_sound(drec);
 		event->set_context_sound(drec->get_context_noise_play());
 		event->set_context_sound(drec->get_context_noise_stop());

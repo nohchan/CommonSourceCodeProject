@@ -57,6 +57,12 @@ void SUB::initialize()
 	drec_in = rxrdy_in = false;
 	skip = false;
 	update_key = true;
+
+	cmt_remote = false;
+	intr_vec = 0;
+	data_to_z80 = 0xff;
+	prev_key_code = 0;
+
 	register_frame_event(this);
 }
 
@@ -77,6 +83,63 @@ void SUB::reset()
 	p1_out = 0x10;
 	p2_in = 0xff;
 	drec_in = rxrdy_in = false;
+	cmt_remote = false;
+	intr_vec = 0;
+	data_to_z80 = 0xff;
+	prev_key_code = 0;
+}
+
+// PC6001のキーマトリクスから押されているキーコードを1つ取得（PC6001VX準拠）
+uint8_t SUB::get_key_code()
+{
+	bool shift = (key_stat[0x10] != 0);
+	bool ctrl  = (key_stat[0x11] != 0);
+	bool graph = (key_stat[0x12] != 0);
+
+	// ファンクションキー (F1-F5)
+	for(int i = 0; i < 5; i++) {
+		if(key_stat[0x70 + i]) {
+			return (shift ? 0x10 : 0x05) + i;
+		}
+	}
+	if(key_stat[0x0d]) return 0x0d; // ENTER
+	if(key_stat[0x20]) return 0x20; // SPACE
+	if(key_stat[0x1b] || key_stat[0x13]) return 0x03; // ESC / PAUSE -> STOP (0x03)
+	if(key_stat[0x08] || key_stat[0x2e]) return 0x08; // BS / DEL
+	if(key_stat[0x25]) return 0x1d; // LEFT
+	if(key_stat[0x26]) return 0x1e; // UP
+	if(key_stat[0x27]) return 0x1c; // RIGHT
+	if(key_stat[0x28]) return 0x1f; // DOWN
+
+	// 英字 A-Z
+	for(int c = 'A'; c <= 'Z'; c++) {
+		if(key_stat[c]) {
+			if(ctrl) return c - 'A' + 1;
+			return shift ? (c + 0x20) : c; // PC-6001は通常大文字、Shiftで小文字
+		}
+	}
+	// 数字 0-9
+	static const uint8_t num_shift[10] = {0, '!', '"', '#', '$', '%', '&', '\'', '(', ')'};
+	for(int n = 0; n <= 9; n++) {
+		if(key_stat['0' + n]) {
+			return (shift && num_shift[n]) ? num_shift[n] : ('0' + n);
+		}
+	}
+	// 主な記号
+	if(key_stat[0xbd]) return shift ? '=' : '-';
+	if(key_stat[0xde]) return shift ? '~' : '^';
+	if(key_stat[0xdc]) return shift ? '|' : '\\';
+	if(key_stat[0xc0]) return shift ? '`' : '@';
+	if(key_stat[0xdb]) return shift ? '{' : '[';
+	if(key_stat[0xbb]) return shift ? '+' : ';';
+	if(key_stat[0xba]) return shift ? '*' : ':';
+	if(key_stat[0xdd]) return shift ? '}' : ']';
+	if(key_stat[0xbc]) return shift ? '<' : ',';
+	if(key_stat[0xbe]) return shift ? '>' : '.';
+	if(key_stat[0xbf]) return shift ? '?' : '/';
+	if(key_stat[0xe2]) return '_';
+
+	return 0;
 }
 
 #define SET_WR(v) d_pio->write_signal(SIG_I8255_PORT_C, (v) ? 0xff : 0, 0x10)
@@ -85,7 +148,6 @@ void SUB::reset()
 void SUB::write_io8(uint32_t addr, uint32_t data)
 {
 	if((addr & 0xf0) == 0x90) {
-		// Z80
 		if((addr & 0xff) == 0x90) {
 			if(prev_command == 0x38) {
 				if(rec && index < sizeof(buffer)) {
@@ -95,14 +157,16 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 				prev_command = 0;
 			} else {
 				switch(data) {
-				case 0x19:
-    				d_drec->write_signal(SIG_DATAREC_REMOTE, 1, 1);
-    				if(play && play_ptr < play_size) {
-        				if(cmt_event_id != -1) cancel_event(this, cmt_event_id);
-        				register_event(this, EVENT_CMT, 100.0, false, &cmt_event_id);
-    				}
-    				break;
-				case 0x1a:
+				case 0x19: // CMT リード開始 (モーターON)
+					cmt_remote = true;
+					d_drec->write_signal(SIG_DATAREC_REMOTE, 1, 1);
+					if(play && play_ptr < play_size) {
+						if(cmt_event_id != -1) cancel_event(this, cmt_event_id);
+						register_event(this, EVENT_CMT, 1000000.0 / (baud / 10.0), false, &cmt_event_id);
+					}
+					break;
+				case 0x1a: // CMT リード停止 (モーターOFF)
+					cmt_remote = false;
 					d_drec->write_signal(SIG_DATAREC_REMOTE, 0, 0);
 					if(cmt_event_id != -1) {
 						cancel_event(this, cmt_event_id);
@@ -122,71 +186,23 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 			}
 		}
 		d_pio->write_io8(addr, data);
-	} else {
-		// 8048
-		switch(addr) {
-		case MCS48_PORT_P1:
-			if((p1_out & 0x0f) != (data & 0x0f)) {
-				update_key = true;
-			}
-			p1_out = data;
-			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, ~data, 0x80);
-			break;
-		default:
-			if(cmt_event_id == -1) {
-				SET_WR(1);
-				SET_WR(0);
-				SET_WR(1);
-				d_pio->write_signal(SIG_I8255_PORT_A, data, 0xff);
-			}
-			break;
-		}
 	}
 }
 
 uint32_t SUB::read_io8(uint32_t addr)
 {
 	if((addr & 0xf0) == 0x90) {
-		// Z80
 		if((addr & 0xff) == 0x90) {
-			uint32_t val = d_pio->read_io8(addr);
-			if(play && play_ptr < play_size) {
+			uint8_t val = data_to_z80;
+			// CMTデータ受け渡し完了後、リモートONのままなら次の1バイトを予約する
+			if(cmt_remote && play && play_ptr < play_size) {
 				if(cmt_event_id != -1) cancel_event(this, cmt_event_id);
-				register_event(this, EVENT_CMT, 100.0, false, &cmt_event_id);
+				register_event(this, EVENT_CMT, 1000000.0 / (baud / 10.0), false, &cmt_event_id);
 			}
 			return val;
-		} else {
-			return 0xff;
-		}
-	} else {
-		// 8048
-		switch(addr) {
-		case MCS48_PORT_P2:
-			if(update_key) {
-				int column = p1_out & 0x0f;
-				int val = 0;
-				for(int i = 0; i < 8; i++) {
-					if(key_stat[key_matrix[column][i]]) {
-						val |= 1 << i;
-					}
-				}
-				p2_in = (~val) & 0xff;
-				update_key = false;
-			}
-			if(p1_out & 0x10) {
-				return p2_in;
-			} else {
-				return (rxrdy_in ? 2 : 0) | (drec_in ? 8 : 0) | (p2_in & 0xf0);
-			}
-		case MCS48_PORT_T0:
-			return (d_pio->read_signal(SIG_I8255_PORT_C) >> 5) & 1;
-		default:
-			{
-				SET_RD(0);
-				uint32_t val = d_pio->read_signal(SIG_I8255_PORT_A);
-				SET_RD(1);
-				return val;
-			}
+		} else if((addr & 0xff) == 0x92) {
+			// Port C ステータス（Z80側がポーリングする IBF / OBF 等の準備完了ビット）
+			return 0x20;
 		}
 	}
 	return 0xff;
@@ -194,16 +210,10 @@ uint32_t SUB::read_io8(uint32_t addr)
 
 uint32_t SUB::get_intr_ack()
 {
-    uint32_t vec = d_pio->read_io8(0);
-    // ベクタ 0x04（CMTリード割り込み）をZ80に渡したら、直後に本物のテープデータ1バイトをPort Aにセットする
-    if(vec == 0x04 && play && play_ptr < play_size) {
-        uint8_t data = play_buf[play_ptr++];
-        SET_WR(1);
-        d_pio->write_signal(SIG_I8255_PORT_A, data, 0xff);
-        SET_WR(0);
-        SET_WR(1);
-    }
-    return vec;
+	// Z80の割り込み応答時にベクタ番号（0x02:キー, 0x04:CMT）を返す
+	uint8_t vec = intr_vec;
+	intr_vec = 0;
+	return vec;
 }
 
 void SUB::event_frame()
@@ -212,7 +222,15 @@ void SUB::event_frame()
 		request_skip_frames();
 		skip = false;
 	}
-	update_key = true;
+	// キー入力スキャン（CMT割り込み中でなければキー割り込みベクタ 0x02 を発生）
+	uint8_t key = get_key_code();
+	if(key != 0 && key != prev_key_code && intr_vec == 0) {
+		data_to_z80 = key;
+		intr_vec = 0x02;
+		d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
+		d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
+	}
+	prev_key_code = key;
 }
 
 void SUB::event_callback(int event_id, int err)
@@ -222,18 +240,16 @@ void SUB::event_callback(int event_id, int err)
 	} else if(event_id == EVENT_STOP) {
 		d_drec->write_signal(SIG_DATAREC_REMOTE, 0, 0);
 	} else if(event_id == EVENT_CMT) {
-    	cmt_event_id = -1;
-    	if(play && play_ptr < play_size) {
-        	// まず CMT受信割り込みベクタ(0x04) をPort AにセットしてZ80へ割り込みを通知する
-        	SET_WR(1);
-        	d_pio->write_signal(SIG_I8255_PORT_A, 0x04, 0xff);
-       		SET_WR(0);
-        	SET_WR(1);
-        	d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
-        	d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
-    	}
+		cmt_event_id = -1;
+		if(cmt_remote && play && play_ptr < play_size) {
+			data_to_z80 = play_buf[play_ptr++];
+			intr_vec = 0x04; // CMTリード割り込みベクタ
+			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
+			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
+		}
 	}
 }
+
 void SUB::write_signal(int id, uint32_t data, uint32_t mask)
 {
 	if(id == SIG_SUB_DATAREC) {
