@@ -390,6 +390,19 @@ uint32_t MEMORY::read_io8(uint32_t addr)
 	}
 	return 0xff;
 }
+
+void MEMORY::write_io8w(uint32_t addr, uint32_t data, int* wait)
+{
+	*wait = (addr & 0xf0) == 0xa0 ? 1 : 0;
+	write_io8(addr, data);
+}
+
+uint32_t MEMORY::read_io8w(uint32_t addr, int* wait)
+{
+	*wait = (addr & 0xf0) == 0xa0 ? 1 : 0;
+	return read_io8(addr);
+}
+
 #define EVENT_HBLANK	1
 
 void MEMORY::event_vline(int v, int clock)
