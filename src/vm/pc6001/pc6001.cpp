@@ -578,9 +578,9 @@ void VM::play_tape(int drv, const _TCHAR* file_path)
 		// if machine already starts remote, start playing now
 		push_play(drv);
 	}
-	if(support_sub_cpu) {
-		sub->play_tape(file_path);
-	}
+//	if(support_sub_cpu) {
+//		sub->play_tape(file_path);
+//	}
 }
 
 void VM::rec_tape(int drv, const _TCHAR* file_path)
@@ -607,15 +607,12 @@ void VM::close_tape(int drv)
 {
 	if(support_sub_cpu) {
 		if(sub->is_tape_inserted()) {
-			sub->close_tape();	// temporary
-		} else {
-			emu->lock_vm();
-			drec->close_tape();
-			emu->unlock_vm();
-			drec->set_remote(false);
+			sub->close_tape();
 		}
-//	} else {
-//		psub->close_tape();
+		emu->lock_vm();
+		drec->close_tape();
+		emu->unlock_vm();
+		drec->set_remote(false);
 	}
 }
 
