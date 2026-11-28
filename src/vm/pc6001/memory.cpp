@@ -307,6 +307,13 @@ uint32_t MEMORY::fetch_op(uint32_t addr, int *wait)
 
 void MEMORY::write_io8(uint32_t addr, uint32_t data)
 {
+#ifdef _PC6001
+	if((addr & 0xff) == 0x00) {
+		// PC-6001 Memory Map Control
+		update_bank();
+	}
+	return;
+#else
 	uint8_t port = addr & 0xff;
 
 	if(port >= 0x40 && port <= 0x4f) {
@@ -370,6 +377,7 @@ void MEMORY::write_io8(uint32_t addr, uint32_t data)
 		update_bank();
 		break;
 	}
+#endif
 }
 
 uint32_t MEMORY::read_io8(uint32_t addr)
