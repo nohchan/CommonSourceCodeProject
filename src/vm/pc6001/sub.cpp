@@ -96,12 +96,12 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 			} else {
 				switch(data) {
 				case 0x19:
-					d_drec->write_signal(SIG_DATAREC_REMOTE, 1, 1);
-					if(play && play_ptr < play_size) {
-						if(cmt_event_id != -1) cancel_event(this, cmt_event_id);
-						register_event(this, EVENT_CMT, 1000000.0 / (baud / 10.0), true, &cmt_event_id);
-					}
-					break;
+    				d_drec->write_signal(SIG_DATAREC_REMOTE, 1, 1);
+    				if(play && play_ptr < play_size) {
+        				if(cmt_event_id != -1) cancel_event(this, cmt_event_id);
+        				register_event(this, EVENT_CMT, 100.0, false, &cmt_event_id);
+    				}
+    				break;
 				case 0x1a:
 					d_drec->write_signal(SIG_DATAREC_REMOTE, 0, 0);
 					if(cmt_event_id != -1) {
@@ -149,7 +149,12 @@ uint32_t SUB::read_io8(uint32_t addr)
 	if((addr & 0xf0) == 0x90) {
 		// Z80
 		if((addr & 0xff) == 0x90) {
-			return d_pio->read_io8(addr);
+			uint32_t val = d_pio->read_io8(addr);
+			if(play && play_ptr < play_size) {
+				if(cmt_event_id != -1) cancel_event(this, cmt_event_id);
+				register_event(this, EVENT_CMT, 100.0, false, &cmt_event_id);
+			}
+			return val;
 		} else {
 			return 0xff;
 		}
@@ -208,29 +213,16 @@ void SUB::event_callback(int event_id, int err)
 	} else if(event_id == EVENT_STOP) {
 		d_drec->write_signal(SIG_DATAREC_REMOTE, 0, 0);
 	} else if(event_id == EVENT_CMT) {
-		if(play && play_ptr < play_size) {
-			// Z80側が前のバイトをまだ読み取っていない（Port C bit5 = IBF が 1）なら、上書きせず待機する
-			if(d_pio->read_signal(SIG_I8255_PORT_C) & 0x20) {
-				cancel_event(this, cmt_event_id);
-				register_event(this, EVENT_CMT, 100.0, false, &cmt_event_id);
-				return;
-			}
-			uint8_t data = play_buf[play_ptr++];
-			// 先に PORT_A にデータをセットしてから、STB(WR) を 1 -> 0 -> 1 と動かす
-			SET_WR(1);
-			d_pio->write_signal(SIG_I8255_PORT_A, data, 0xff);
-			SET_WR(0);
-			SET_WR(1);
-			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
-			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
-
-			// 通常のボーレート間隔で次のバイトを送る
-			cancel_event(this, cmt_event_id);
-			register_event(this, EVENT_CMT, 1000000.0 / (baud / 10.0), false, &cmt_event_id);
-		} else if(cmt_event_id != -1) {
-			cancel_event(this, cmt_event_id);
-			cmt_event_id = -1;
-		}
+    	cmt_event_id = -1;
+    	if(play && play_ptr < play_size) {
+        	uint8_t data = play_buf[play_ptr++];
+        	SET_WR(1);
+        	d_pio->write_signal(SIG_I8255_PORT_A, data, 0xff);
+        	SET_WR(0);
+        	SET_WR(1);
+        	d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
+        	d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
+	    }
 	}
 }
 void SUB::write_signal(int id, uint32_t data, uint32_t mask)
