@@ -63,7 +63,8 @@ VM::VM(EMU* parent_emu) : VM_TEMPLATE(parent_emu)
 #ifdef _PC6601SR
 	support_sub_cpu = false;
 #else
-	support_sub_cpu = FILEIO::IsFileExisting(create_local_path(_T(SUB_CPU_ROM_FILE_NAME)));
+	// PC6001V単独方式：SUBCPU.60 なしでも常に C++ 側の SUB デバイスを有効にする
+	support_sub_cpu = true;
 #endif
 	
 	// create devices
@@ -136,38 +137,23 @@ VM::VM(EMU* parent_emu) : VM_TEMPLATE(parent_emu)
 	timer->set_context_memory(memory);
 #endif
 	if(support_sub_cpu) {
-		cpu_sub = new MCS48(this, emu);
-		cpu_sub->set_device_name(_T("MCS48 MCU (Sub)"));
+		cpu_sub = NULL;
 		sub = new SUB(this, emu);
 		drec = new DATAREC(this, emu);
 		drec->set_device_name(_T("Data Recorder (Sub)"));
 		drec->set_context_noise_play(new NOISE(this, emu));
 		drec->set_context_noise_stop(new NOISE(this, emu));
 		drec->set_context_noise_fast(new NOISE(this, emu));
-//		event->set_context_cpu(cpu_sub, 8000000); // ← PC6001VX方式：8048の直接実行を止めてsub.cppに一本化
 		event->set_context_sound(drec);
 		event->set_context_sound(drec->get_context_noise_play());
 		event->set_context_sound(drec->get_context_noise_stop());
 		event->set_context_sound(drec->get_context_noise_fast());
-		cpu_sub->set_context_mem(new MCS48MEM(this, emu));
-		cpu_sub->set_context_io(sub);
-		cpu_sub->set_context_intr(sub); // ← この1行を追加
-#ifdef USE_DEBUGGER
-		cpu_sub->set_context_debugger(new DEBUGGER(this, emu));
-#endif
-		sub->set_context_cpu(cpu); // ← この1行を追加
+		sub->set_context_cpu(cpu);
 		sub->set_context_pio(pio_sub);
 		sub->set_context_drec(drec);
 		sub->set_context_timer(timer);
-		pio_sub->set_context_port_c(cpu_sub, SIG_CPU_IRQ, 0x80, 0);
 		drec->set_context_ear(sub, SIG_SUB_DATAREC, 1);
 		timer->set_context_sub(sub);
-//	} else {
-//		psub = new PSUB(this, emu);
-//		psub->set_context_pio(pio_sub);
-//		psub->set_context_timer(timer);
-//		timer->set_context_sub(psub);
-//		cpu_sub = NULL;
 	}
 	if(support_pc80s31k) {
 		pio_fdd = new I8255(this, emu);
@@ -280,13 +266,13 @@ VM::VM(EMU* parent_emu) : VM_TEMPLATE(parent_emu)
 	for(DEVICE* device = first_device; device; device = device->next_device) {
 		device->initialize();
 	}
-	if(support_sub_cpu) {
-		// load rom images after cpustate is allocated
-#ifdef _PC6601SR
-#else
-		cpu_sub->load_rom_image(create_local_path(_T(SUB_CPU_ROM_FILE_NAME)));
-#endif
-	}
+//	if(support_sub_cpu) {
+//		// load rom images after cpustate is allocated
+//#ifdef _PC6601SR
+//#else
+//		cpu_sub->load_rom_image(create_local_path(_T(SUB_CPU_ROM_FILE_NAME)));
+//#endif
+//	}
 	int drive_num = 0;
 #if defined(_PC6601) || defined(_PC6601SR)
 	floppy->get_disk_handler(0)->drive_num = drive_num++;
