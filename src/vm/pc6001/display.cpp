@@ -101,10 +101,17 @@ void DISPLAY::draw_screen()
 
 	uint8_t scr_buf[192 * 256];
 
-	for(int by = 0; by < 16; by++) {
+	for(int y = 0; y < 192; y++) {
+		int by = y / 12;
+		int l  = y % 12;
+
 		for(int bx = 0; bx < 32; bx++) {
 			int char_ofs = by * 32 + bx;
-			uint8_t attr = *(vram_ptr + char_ofs);
+			// 先頭(0x000)と現在ブロック(char_ofs)の両方を確認
+			uint8_t attr0 = *(vram_ptr + 0);
+			uint8_t attr  = *(vram_ptr + char_ofs);
+			
+			// テキストへの途中切り替え(AG=0)が指定されている場合は現在ブロックを優先
 			bool ag     = ((attr & 0x80) != 0);
 			bool as     = ((attr & 0x40) != 0);
 			bool intext = ((attr & 0x20) != 0);
@@ -113,7 +120,7 @@ void DISPLAY::draw_screen()
 			bool inv    = ((attr & 0x01) != 0);
 
 			int base_x = bx * 8;
-			int base_y = by * 12;
+			uint8_t *dst = scr_buf + y * 256 + base_x;
 
 			if(!ag) {
 				uint8_t data = *(vram_ptr + 0x0200 + char_ofs);
@@ -123,12 +130,9 @@ void DISPLAY::draw_screen()
 					uint8_t col_fore = *(text_col + col_idx);
 					uint8_t col_back = *(text_col + (col_idx ^ 1));
 
-					for(int l = 0; l < 12; l++) {
-						uint8_t p = *(pat_ptr + l);
-						uint8_t *dst = scr_buf + (base_y + l) * 256 + base_x;
-						for(int b = 0; b < 8; b++) {
-							*(dst + b) = (p & (0x80 >> b)) ? col_fore : col_back;
-						}
+					uint8_t p = *(pat_ptr + l);
+					for(int b = 0; b < 8; b++) {
+						*(dst + b) = (p & (0x80 >> b)) ? col_fore : col_back;
 					}
 				} else {
 					const uint8_t *pat_ptr;
@@ -140,61 +144,57 @@ void DISPLAY::draw_screen()
 						pat_ptr = sg4_pat + (data & 0x0f) * 12;
 						col_fore = (data >> 4) & 7;
 					}
-					for(int l = 0; l < 12; l++) {
-						uint8_t p = *(pat_ptr + l);
-						uint8_t *dst = scr_buf + (base_y + l) * 256 + base_x;
-						for(int b = 0; b < 8; b++) {
-							*(dst + b) = (p & (0x80 >> b)) ? col_fore : COL_BLACK;
-						}
+					uint8_t p = *(pat_ptr + l);
+					for(int b = 0; b < 8; b++) {
+						*(dst + b) = (p & (0x80 >> b)) ? col_fore : COL_BLACK;
 					}
 				}
 			} else {
+				// ツタンカーム等のカートリッジソフトは、グラフィックモード時のGMを先頭アトリビュートから継承しつつ
+				// ラインごとのアトリビュートでCSSやAGを切り替えるケースがある
+				uint8_t g_gm = ((attr0 >> 4) & 1) | ((attr0 >> 2) & 2) | (attr0 & 4);
+				if(gm == 7 || g_gm == 7) {
+					gm = 7;
+				}
 				uint8_t cg_base = css ? 4 : 0;
 				uint8_t rg_base = css ? 2 : 0;
 				int ystep = (gm <= 2) ? 3 : ((gm <= 4) ? 2 : 1);
 				int bytes_per_line = (gm == 0 || gm == 1 || gm == 3 || gm == 5) ? 16 : 32;
 
-				for(int l = 0; l < 12; l += ystep) {
-					int line = base_y + l;
-					int vofs = 0x0200 + (line / ystep) * bytes_per_line + ((bytes_per_line == 16) ? (bx >> 1) : bx);
-					uint8_t data = *(vram_ptr + (vofs & 0x1fff));
-					uint8_t *dst = scr_buf + line * 256 + base_x;
+				int vofs = 0x0200 + (y / ystep) * bytes_per_line + ((bytes_per_line == 16) ? (bx >> 1) : bx);
+				uint8_t data = *(vram_ptr + (vofs & 0x1fff));
 
-					if(gm == 0) {
-						uint8_t shift = (bx & 1) ? 0 : 4;
-						uint8_t c0 = cg_base | ((data >> (shift + 2)) & 3);
-						uint8_t c1 = cg_base | ((data >> shift) & 3);
-						*(dst + 0) = *(dst + 1) = *(dst + 2) = *(dst + 3) = c0;
-						*(dst + 4) = *(dst + 5) = *(dst + 6) = *(dst + 7) = c1;
-					} else if(gm == 2 || gm == 4 || gm == 6) {
-						*(dst + 0) = *(dst + 1) = cg_base | ((data >> 6) & 3);
-						*(dst + 2) = *(dst + 3) = cg_base | ((data >> 4) & 3);
-						*(dst + 4) = *(dst + 5) = cg_base | ((data >> 2) & 3);
-						*(dst + 6) = *(dst + 7) = cg_base | ((data >> 0) & 3);
-					} else if(gm == 1 || gm == 3 || gm == 5) {
-						uint8_t shift = (bx & 1) ? 0 : 4;
-						for(int b = 0; b < 4; b++) {
-							uint8_t c = *(rg_col + (rg_base | ((data >> (shift + 3 - b)) & 1)));
-							*(dst + b * 2) = *(dst + b * 2 + 1) = c;
-						}
-					} else {
-						if(css) {
-							*(dst + 0) = *(bleed_even + ((data >> 6) & 3));
-							*(dst + 1) = *(bleed_odd  + ((data >> 6) & 3));
-							*(dst + 2) = *(bleed_even + ((data >> 4) & 3));
-							*(dst + 3) = *(bleed_odd  + ((data >> 4) & 3));
-							*(dst + 4) = *(bleed_even + ((data >> 2) & 3));
-							*(dst + 5) = *(bleed_odd  + ((data >> 2) & 3));
-							*(dst + 6) = *(bleed_even + ((data >> 0) & 3));
-							*(dst + 7) = *(bleed_odd  + ((data >> 0) & 3));
-						} else {
-							for(int b = 0; b < 8; b++) {
-								*(dst + b) = *(rg_col + ((data >> (7 - b)) & 1));
-							}
-						}
+				if(gm == 0) {
+					uint8_t shift = (bx & 1) ? 0 : 4;
+					uint8_t c0 = cg_base | ((data >> (shift + 2)) & 3);
+					uint8_t c1 = cg_base | ((data >> shift) & 3);
+					*(dst + 0) = *(dst + 1) = *(dst + 2) = *(dst + 3) = c0;
+					*(dst + 4) = *(dst + 5) = *(dst + 6) = *(dst + 7) = c1;
+				} else if(gm == 2 || gm == 4 || gm == 6) {
+					*(dst + 0) = *(dst + 1) = cg_base | ((data >> 6) & 3);
+					*(dst + 2) = *(dst + 3) = cg_base | ((data >> 4) & 3);
+					*(dst + 4) = *(dst + 5) = cg_base | ((data >> 2) & 3);
+					*(dst + 6) = *(dst + 7) = cg_base | ((data >> 0) & 3);
+				} else if(gm == 1 || gm == 3 || gm == 5) {
+					uint8_t shift = (bx & 1) ? 0 : 4;
+					for(int b = 0; b < 4; b++) {
+						uint8_t c = *(rg_col + (rg_base | ((data >> (shift + 3 - b)) & 1)));
+						*(dst + b * 2) = *(dst + b * 2 + 1) = c;
 					}
-					for(int s = 1; s < ystep; s++) {
-						memcpy(scr_buf + (line + s) * 256 + base_x, dst, 8);
+				} else {
+					if(css) {
+						*(dst + 0) = *(bleed_even + ((data >> 6) & 3));
+						*(dst + 1) = *(bleed_odd  + ((data >> 6) & 3));
+						*(dst + 2) = *(bleed_even + ((data >> 4) & 3));
+						*(dst + 3) = *(bleed_odd  + ((data >> 4) & 3));
+						*(dst + 4) = *(bleed_even + ((data >> 2) & 3));
+						*(dst + 5) = *(bleed_odd  + ((data >> 2) & 3));
+						*(dst + 6) = *(bleed_even + ((data >> 0) & 3));
+						*(dst + 7) = *(bleed_odd  + ((data >> 0) & 3));
+					} else {
+						for(int b = 0; b < 8; b++) {
+							*(dst + b) = *(rg_col + ((data >> (7 - b)) & 1));
+						}
 					}
 				}
 			}
