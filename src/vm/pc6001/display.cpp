@@ -57,113 +57,103 @@ void DISPLAY::draw_screen()
 	};
 
 	uint8_t* data_ptr = vram_ptr + 0x200;
-	int vaddr = 0;      // PC6001V の VAddr 相当 (32バイト単位の行カウンタ)
-	int row_cnt_a = 0;  // テキスト用ラインカウンタ (0..11)
-	int row_cnt_g = 0;  // グラフィック用ラインカウンタ
+	int vaddr = 0;
+	int row_cnt_a = 0;
+	int row_cnt_g = 0;
 
 	for(int y = 0; y < 192; y++) {
-		// PC6001 実機仕様：各ライン3バイト目のアトリビュートでそのラインのモードが決まる
-		uint8_t row_attr = vram_ptr[(vaddr * 32 + 2) & 0x1ff];
-		bool is_ag = ((row_attr & 0x80) != 0);
+		int haddr = 0;
 
-		if(is_ag) {
-			uint8_t gm = ((row_attr & 0x10) >> 4) | ((row_attr & 0x08) >> 2) | (row_attr & 0x04);
-			bool css = ((row_attr & 0x02) != 0);
-			int line_ofs = vaddr * 32;
+		// ライン先頭でのアトリビュートラッチ (PC6001V Draw1line1 準拠)
+		uint8_t attr0 = vram_ptr[(vaddr * 32 + haddr) & 0x1ff];
+		bool at_ag  = ((attr0 & 0x80) != 0);
+		bool at_as  = ((attr0 & 0x40) != 0);
+		bool at_ie  = ((attr0 & 0x20) != 0);
+		uint8_t at_gm = ((attr0 & 0x04) | ((attr0 & 0x08) >> 2) | ((attr0 & 0x10) >> 4));
+		bool at_css = ((attr0 & 0x02) != 0);
+		bool at_inv = ((attr0 & 0x01) != 0);
 
-			if(gm == 7) {
-				// 256x192 2-color (RG6)
-				uint8_t fg = css ? 4 : 0;
-				uint8_t bg = css ? 8 : 9;
-				for(int bx = 0; bx < 32; bx++) {
-					uint8_t d = data_ptr[line_ofs + bx];
-					uint8_t* dest = &screen[y][bx * 8];
+		int x = 0;
+		while(x < 256) {
+			uint16_t a_ofs = (vaddr * 32 + haddr) & 0x1ff;
+			uint16_t d_ofs = vaddr * 32 + haddr;
+
+			if(!at_ag) {
+				// テキスト / セミグラフィック時は1バイトごとにアトリビュートを再ラッチ
+				uint8_t attr = vram_ptr[a_ofs];
+				at_ag  = ((attr & 0x80) != 0);
+				at_as  = ((attr & 0x40) != 0);
+				at_ie  = ((attr & 0x20) != 0);
+				at_gm  = ((attr & 0x04) | ((attr & 0x08) >> 2) | ((attr & 0x10) >> 4));
+				at_css = ((attr & 0x02) != 0);
+				at_inv = ((attr & 0x01) != 0);
+			}
+
+			if(at_ag) {
+				// グラフィックモード時も2バイトごとにAG/GMを再ラッチ
+				uint8_t attr = vram_ptr[a_ofs];
+				at_ag = ((attr & 0x80) != 0);
+				at_gm = ((attr & 0x04) | ((attr & 0x08) >> 2) | ((attr & 0x10) >> 4));
+				at_css = ((attr & 0x02) != 0);
+
+				uint8_t d = data_ptr[d_ofs];
+				uint8_t* dest = &screen[y][x];
+
+				if(at_gm == 7) {
+					// 256x192 2-color (RG6)
+					uint8_t fg = at_css ? 4 : 0;
+					uint8_t bg = at_css ? 8 : 9;
 					for(int b = 0; b < 8; b++) {
 						dest[b] = (d & (0x80 >> b)) ? fg : bg;
 					}
-				}
-				vaddr++;
-			} else if(gm == 5) {
-				// 128x192 2-color (RG3)
-				uint8_t fg = css ? 4 : 0;
-				uint8_t bg = css ? 8 : 9;
-				for(int bx = 0; bx < 16; bx++) {
-					uint8_t d = data_ptr[line_ofs + bx];
-					uint8_t* dest = &screen[y][bx * 16];
+					x += 8;
+					haddr++;
+				} else if(at_gm == 5 || at_gm == 3 || at_gm == 1) {
+					// 128ドット 2-color (RG1/2/3)
+					uint8_t fg = at_css ? 4 : 0;
+					uint8_t bg = at_css ? 8 : 9;
 					for(int b = 0; b < 8; b++) {
 						uint8_t c = (d & (0x80 >> b)) ? fg : bg;
 						dest[b * 2] = dest[b * 2 + 1] = c;
 					}
-				}
-				vaddr++;
-			} else if(gm == 3 || gm == 4) {
-				// 128x96 (2ライン同一)
-				uint8_t c_base = css ? 4 : 0;
-				for(int bx = 0; bx < 32; bx++) {
-					uint8_t d = data_ptr[line_ofs + bx];
-					uint8_t* dest = &screen[y][bx * 8];
-					dest[0] = dest[1] = c_base | ((d >> 6) & 3);
-					dest[2] = dest[3] = c_base | ((d >> 4) & 3);
-					dest[4] = dest[5] = c_base | ((d >> 2) & 3);
-					dest[6] = dest[7] = c_base | ((d >> 0) & 3);
-				}
-				if(++row_cnt_g == 2) {
-					vaddr++;
-					row_cnt_g = 0;
-				}
-			} else if(gm == 0) {
-				// 64x64 4-color (CG1)
-				uint8_t c_base = css ? 4 : 0;
-				for(int bx = 0; bx < 16; bx++) {
-					uint8_t d = data_ptr[line_ofs + bx];
-					uint8_t* dest = &screen[y][bx * 16];
+					x += 16;
+					haddr++;
+				} else if(at_gm == 0) {
+					// 64x64 4-color (CG1)
+					uint8_t c_base = at_css ? 4 : 0;
 					dest[ 0] = dest[ 1] = dest[ 2] = dest[ 3] = c_base | ((d >> 6) & 3);
 					dest[ 4] = dest[ 5] = dest[ 6] = dest[ 7] = c_base | ((d >> 4) & 3);
 					dest[ 8] = dest[ 9] = dest[10] = dest[11] = c_base | ((d >> 2) & 3);
 					dest[12] = dest[13] = dest[14] = dest[15] = c_base | ((d >> 0) & 3);
-				}
-				if(++row_cnt_g == 3) {
-					vaddr++;
-					row_cnt_g = 0;
-				}
-			} else {
-				// 128x192 4-color (CG6: gm == 6 等)
-				uint8_t c_base = css ? 4 : 0;
-				for(int bx = 0; bx < 32; bx++) {
-					uint8_t d = data_ptr[line_ofs + bx];
-					uint8_t* dest = &screen[y][bx * 8];
+					x += 16;
+					haddr++;
+				} else {
+					// 128x192 / 128x96 / 128x64 4-color (CG2/3/6)
+					uint8_t c_base = at_css ? 4 : 0;
 					dest[0] = dest[1] = c_base | ((d >> 6) & 3);
 					dest[2] = dest[3] = c_base | ((d >> 4) & 3);
 					dest[4] = dest[5] = c_base | ((d >> 2) & 3);
 					dest[6] = dest[7] = c_base | ((d >> 0) & 3);
+					x += 8;
+					haddr++;
 				}
-				vaddr++;
-			}
-			row_cnt_a = 0;
-		} else {
-			// テキスト / セミグラフィックモード (32桁)
-			for(int col = 0; col < 32; col++) {
-				int ofs = (vaddr * 32 + col) & 0x1ff;
-				uint8_t attr = vram_ptr[ofs];
-				uint8_t ch = data_ptr[ofs];
-				bool as = ((attr & 0x40) != 0);
-				bool intext = ((attr & 0x20) != 0);
-				bool css = ((attr & 0x02) != 0);
-				bool inv = ((attr & 0x01) != 0);
-
+			} else {
+				// テキスト / セミグラフィックモード
+				uint8_t ch = data_ptr[d_ofs];
 				uint8_t fg, bg, pat;
-				if(!as) {
+
+				if(!at_as) {
 					// アルファニューメリック
 					static const uint8_t col_tbl[4] = { 0, 9, 10, 3 };
-					int ci = (css ? 2 : 0) | (inv ? 1 : 0);
+					int ci = (at_css ? 2 : 0) | (at_inv ? 1 : 0);
 					fg = col_tbl[ci];
 					bg = col_tbl[ci ^ 1];
 					pat = extfont[ch * 16 + row_cnt_a];
-				} else if(intext) {
-					// セミグラフィック6 (外部CGROM後半 0x0800～0x0FFF)
-					fg = (css ? 4 : 0) | ((ch >> 6) & 3);
+				} else if(at_ie) {
+					// セミグラフィック6 (PC-6001 CGROM60.60 の 0x0400～0x07FF 領域を使用)
+					fg = (at_css ? 4 : 0) | ((ch >> 6) & 3);
 					bg = 8; // BLACK
-					pat = extfont[0x0800 + (ch & 0x3f) * 16 + row_cnt_a];
+					pat = extfont[0x0400 + (ch & 0x3f) * 16 + row_cnt_a];
 				} else {
 					// セミグラフィック4
 					fg = (ch >> 4) & 7;
@@ -173,16 +163,38 @@ void DISPLAY::draw_screen()
 					pat = bit_l | bit_r;
 				}
 
-				uint8_t* dest = &screen[y][col * 8];
+				uint8_t* dest = &screen[y][x];
 				for(int b = 0; b < 8; b++) {
 					dest[b] = (pat & (0x80 >> b)) ? fg : bg;
 				}
+				x += 8;
+				haddr++;
 			}
+		}
+
+		// ライン終了後の垂直アドレス更新 (PC6001V Draw1line1 準拠)
+		if(!at_ag) {
+			row_cnt_g = 0;
 			if(++row_cnt_a == 12) {
 				vaddr++;
 				row_cnt_a = 0;
 			}
-			row_cnt_g = 0;
+		} else {
+			row_cnt_a = 0;
+			if(at_gm == 0 || at_gm == 1 || at_gm == 2) {
+				if(++row_cnt_g == 3) {
+					vaddr++;
+					row_cnt_g = 0;
+				}
+			} else if(at_gm == 3 || at_gm == 4) {
+				if(++row_cnt_g == 2) {
+					vaddr++;
+					row_cnt_g = 0;
+				}
+			} else {
+				vaddr++;
+				row_cnt_g = 0;
+			}
 		}
 	}
 
