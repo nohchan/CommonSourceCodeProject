@@ -189,9 +189,9 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 		d_pio->write_io8(addr, data);
 		if((addr & 0xff) == 0x90) {
 			uint8_t comm = data & 0xff;
+			// サブCPUがコマンドを受け取ったことを8255に通知 (/ACK パルス)
 			SET_RD(0);
 			SET_RD(1);
-			d_pio->write_signal(SIG_I8255_PORT_C, 0x88, 0x88);
 
 			if(cpu_status == SS_CMTO) {
 				if(rec && index < sizeof(buffer)) {
@@ -201,7 +201,7 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 				cpu_status = SS_IDLE;
 			} else {
 				switch(comm) {
-				case 0x06: // STICK, STRIG (起動直後にもZ80から呼ばれる)
+				case 0x06: // STICK, STRIG
 					intr_flag |= IR_JOY;
 					break;
 				case 0x19: // CMT(LOAD) OPEN
@@ -241,47 +241,21 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 uint32_t SUB::read_io8(uint32_t addr)
 {
 	if((addr & 0xf0) == 0x90) {
-		if((addr & 0xff) == 0x92) {
-			// Z80 の Z0044 / Z0319 ルーチンが待つ INT(0x08) と OBF(0x80) を確実に返す
-			return d_pio->read_signal(SIG_I8255_PORT_C) | 0x88;
+		uint32_t val = d_pio->read_io8(addr);
+		if((addr & 0xff) == 0x90) {
+			// Z80がPort Aからデータを読み取ったので、次のデータ送信を許可する
+			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
 		}
-		return d_pio->read_io8(addr);
+		return val;
 	}
 	return 0xff;
 }
 
 uint32_t SUB::get_intr_ack()
 {
-	// Z80 が割り込み応答時に Port A からベクタ番号を読み取り、割り込み要求を下げる
+	// Z80が割り込み応答した時点でIRQ線だけ下げる (Port AのベクタはZ80がIN A,(0x90)で読むまで残す！)
 	d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
-	uint32_t vec = d_pio->read_io8(0);
-
-	// ベクタを受け取った直後に、対応する実データを Port A にセットして Z80 の IN A,(0x90) に備える
-	if(sub_step == STEP_DATA) {
-		if(cpu_status == SS_CMTR) {
-			write_pio_ext(cmt_data);
-			intr_flag &= ~IR_CMTR;
-		} else if(cpu_status == SS_KEY2) {
-			write_pio_ext(key_code);
-			intr_flag &= ~IR_KEY2;
-		} else if(cpu_status == SS_KEY3) {
-			write_pio_ext(key_code);
-			intr_flag &= ~IR_KEY3;
-		} else if(cpu_status == SS_JOY) {
-			uint8_t joy = 0x00;
-			if(key_stat[0x20] || key_stat['Z']) joy |= 0x80; // TRIGGER 1: 空中攻撃 (Z / SPACE)
-			if(key_stat[0x10] || key_stat['X']) joy |= (0x40 | 0x02 | 0x01); // TRIGGER 2: 地上攻撃 (X / SHIFT)
-			if(key_stat[0x25]) joy |= 0x20; // LEFT
-			if(key_stat[0x27]) joy |= 0x10; // RIGHT
-			if(key_stat[0x28]) joy |= 0x08; // DOWN
-			if(key_stat[0x26]) joy |= 0x04; // UP
-			write_pio_ext(joy);
-			intr_flag &= ~IR_JOY;
-		}
-		cpu_status = SS_IDLE;
-		sub_step = STEP_INTCHK;
-	}
-	return vec;
+	return 0xff;
 }
 
 void SUB::event_frame()
@@ -327,6 +301,12 @@ void SUB::event_callback(int event_id, int err)
 			cmt_event_id = -1;
 		}
 	} else if(event_id == EVENT_SUB_STEP) {
+		// IBF (bit 5 = 0x20) が立っている間は、Z80がまだ前のデータをIN A,(0x90)で読んでいないので待つ
+		bool ibf = ((d_pio->read_signal(SIG_I8255_PORT_C) & 0x20) != 0);
+		if(ibf) {
+			return;
+		}
+
 		if(sub_step == STEP_INTCHK) {
 			if(cpu_status == SS_IDLE && intr_flag != 0) {
 				if(intr_flag & IR_JOY)       cpu_status = SS_JOY;
@@ -348,6 +328,29 @@ void SUB::event_callback(int event_id, int err)
 			write_pio_ext(vec);
 			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
 			sub_step = STEP_DATA;
+		} else if(sub_step == STEP_DATA) {
+			if(cpu_status == SS_CMTR) {
+				write_pio_ext(cmt_data);
+				intr_flag &= ~IR_CMTR;
+			} else if(cpu_status == SS_KEY2) {
+				write_pio_ext(key_code);
+				intr_flag &= ~IR_KEY2;
+			} else if(cpu_status == SS_KEY3) {
+				write_pio_ext(key_code);
+				intr_flag &= ~IR_KEY3;
+			} else if(cpu_status == SS_JOY) {
+				uint8_t joy = 0x00;
+				if(key_stat[0x20] || key_stat['Z']) joy |= 0x80;
+				if(key_stat[0x10] || key_stat['X']) joy |= (0x40 | 0x02 | 0x01);
+				if(key_stat[0x25]) joy |= 0x20;
+				if(key_stat[0x27]) joy |= 0x10;
+				if(key_stat[0x28]) joy |= 0x08;
+				if(key_stat[0x26]) joy |= 0x04;
+				write_pio_ext(joy);
+				intr_flag &= ~IR_JOY;
+			}
+			cpu_status = SS_IDLE;
+			sub_step = STEP_INTCHK;
 		}
 	}
 }
