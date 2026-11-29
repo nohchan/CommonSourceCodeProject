@@ -123,18 +123,6 @@ void DISPLAY::write_io8(uint32_t addr, uint32_t data)
 
 void DISPLAY::write_signal(int id, uint32_t data, uint32_t mask)
 {
-	if(id == SIG_DISPLAY_VSYNC) {
-		if((data & mask) == 0) {
-			vline = 0;
-		}
-	} else if(id == SIG_DISPLAY_HSYNC) {
-		if((data & mask) != 0) {
-			if(vline >= 42 && vline < 42 + 192) {
-				draw_line(vline - 42);
-			}
-			vline++;
-		}
-	}
 }
 
 void DISPLAY::draw_line(int y)
@@ -295,6 +283,111 @@ void DISPLAY::draw_line(int y)
 
 void DISPLAY::draw_screen()
 {
+	static const uint8_t text_col[4] = {
+		COL_GREEN, COL_LIGHTGREEN, COL_RED, COL_BEIGE
+	};
+	static const uint8_t rg_col[4] = {
+		COL_GREEN, COL_LIGHTGREEN, COL_BLACK, COL_WHITE
+	};
+
+	uint8_t attr0 = *(vram_ptr + 0);
+	bool ag0      = ((attr0 & 0x80) != 0);
+	uint8_t gm0   = ((attr0 >> 4) & 1) | ((attr0 >> 2) & 2) | (attr0 & 4);
+
+	for(int y = 0; y < 192; y++) {
+		int by = y / 12;
+		int l  = y % 12;
+		uint8_t prevdata = 0;
+
+		for(int bx = 0; bx < 32; bx++) {
+			// グラフィック時はライン単位、テキスト時は12ライン単位でアトリビュートを見る
+			int attr_ofs = ag0 ? ((y * 32 + bx) & 0x01ff) : (by * 32 + bx);
+			uint8_t attr = *(vram_ptr + attr_ofs);
+			bool ag     = ((attr & 0x80) != 0);
+			bool as     = ((attr & 0x40) != 0);
+			bool intext = ((attr & 0x20) != 0);
+			uint8_t gm  = ((attr >> 4) & 1) | ((attr >> 2) & 2) | (attr & 4);
+			bool css    = ((attr & 0x02) != 0);
+			bool inv    = ((attr & 0x01) != 0);
+
+			int base_x = bx * 8;
+			uint8_t *dst = scr_buf + y * 256 + base_x;
+
+			if(!ag) {
+				int char_ofs = by * 32 + bx;
+				uint8_t data = *(vram_ptr + 0x0200 + char_ofs);
+				if(!as) {
+					const uint8_t *pat_ptr = cgrom + data * 16;
+					int col_idx = (css ? 2 : 0) | (inv ? 1 : 0);
+					uint8_t col_fore = *(text_col + col_idx);
+					uint8_t col_back = *(text_col + (col_idx ^ 1));
+
+					uint8_t p = *(pat_ptr + l);
+					for(int b = 0; b < 8; b++) {
+						*(dst + b) = (p & (0x80 >> b)) ? col_fore : col_back;
+					}
+				} else {
+					const uint8_t *pat_ptr;
+					uint8_t col_fore;
+					if(intext) {
+						pat_ptr = sg6_pat + (data & 0x3f) * 12;
+						col_fore = (css ? 4 : 0) | ((data >> 6) & 3);
+					} else {
+						pat_ptr = sg4_pat + (data & 0x0f) * 12;
+						col_fore = (data >> 4) & 7;
+					}
+					uint8_t p = *(pat_ptr + l);
+					for(int b = 0; b < 8; b++) {
+						*(dst + b) = (p & (0x80 >> b)) ? col_fore : COL_BLACK;
+					}
+				}
+			} else {
+				uint8_t cg_base = css ? 4 : 0;
+				uint8_t rg_base = css ? 2 : 0;
+				int ystep = (gm <= 2) ? 3 : ((gm <= 4) ? 2 : 1);
+				int bytes_per_line = (gm == 0 || gm == 1 || gm == 3 || gm == 5) ? 16 : 32;
+
+				int vofs = 0x0200 + (y / ystep) * bytes_per_line + ((bytes_per_line == 16) ? (bx >> 1) : bx);
+				uint8_t data = *(vram_ptr + (vofs & 0x1fff));
+				uint8_t nextdata = (bx < 31) ? *(vram_ptr + ((vofs + 1) & 0x1fff)) : 0xff;
+
+				if(gm == 0) {
+					uint8_t shift = (bx & 1) ? 0 : 4;
+					uint8_t c0 = cg_base | ((data >> (shift + 2)) & 3);
+					uint8_t c1 = cg_base | ((data >> shift) & 3);
+					*(dst + 0) = *(dst + 1) = *(dst + 2) = *(dst + 3) = c0;
+					*(dst + 4) = *(dst + 5) = *(dst + 6) = *(dst + 7) = c1;
+				} else if(gm == 2 || gm == 4 || gm == 6) {
+					*(dst + 0) = *(dst + 1) = cg_base | ((data >> 6) & 3);
+					*(dst + 2) = *(dst + 3) = cg_base | ((data >> 4) & 3);
+					*(dst + 4) = *(dst + 5) = cg_base | ((data >> 2) & 3);
+					*(dst + 6) = *(dst + 7) = cg_base | ((data >> 0) & 3);
+				} else if(gm == 1 || gm == 3 || gm == 5) {
+					uint8_t shift = (bx & 1) ? 0 : 4;
+					for(int b = 0; b < 4; b++) {
+						uint8_t c = *(rg_col + (rg_base | ((data >> (shift + 3 - b)) & 1)));
+						*(dst + b * 2) = *(dst + b * 2 + 1) = c;
+					}
+				} else {
+					if(css) {
+						uint32_t data3 = ((uint32_t)prevdata << 16) | ((uint32_t)data << 8) | nextdata;
+						const uint8_t *col_set = NJM_COL + css * 8;
+						for(int i = 6; i >= 0; i -= 2) {
+							uint32_t idx = (data3 >> (i + 6)) & 0x3f;
+							*dst++ = *(col_set + *(NJM_TBL + idx * 2 + 0));
+							*dst++ = *(col_set + *(NJM_TBL + idx * 2 + 1));
+						}
+					} else {
+						for(int b = 0; b < 8; b++) {
+							*(dst + b) = *(rg_col + ((data >> (7 - b)) & 1));
+						}
+					}
+				}
+				prevdata = data;
+			}
+		}
+	}
+
 	for(int y = 0; y < 192; y++) {
 		scrntype_t* dest = emu->get_screen_buffer(y);
 		uint8_t* src = scr_buf + y * 256;
