@@ -25,7 +25,7 @@ void DISPLAY::reset()
 
 void DISPLAY::write_io8(uint32_t addr, uint32_t data)
 {
-	unsigned int VRAMHead = { 0xc000, 0xe000, 0x8000, 0xa000 };
+	unsigned int VRAMHead[4] = { 0xc000, 0xe000, 0x8000, 0xa000 };
 	uint16_t port = (addr & 0x00ff);
 	
 	switch (port) {
@@ -42,7 +42,7 @@ void DISPLAY::write_io8(uint32_t addr, uint32_t data)
 void DISPLAY::draw_screen()
 {
 	if(d_vdp) {
-		uint8_t attr = vram_ptr;
+		uint8_t attr = vram_ptr[0];
 		bool ag = ((attr & 0x80) != 0);
 		
 		// グラフィックモード時は mc6847.cpp 側が MC6847_VRAM_OFS を足さないため +0x200 する
