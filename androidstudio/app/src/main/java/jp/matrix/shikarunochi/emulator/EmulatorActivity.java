@@ -491,6 +491,8 @@ public class EmulatorActivity extends NativeActivity {
             midiManagerActivity.close();
         }
         deviceManager.unregisterInputDeviceListener();
+        android.os.Process.killProcess(android.os.Process.myPid());
+        System.exit(0);
     }
 
     // ネイティブメソッドの宣言
