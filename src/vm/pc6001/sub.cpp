@@ -269,12 +269,12 @@ uint32_t SUB::get_intr_ack()
 			intr_flag &= ~IR_KEY3;
 		} else if(cpu_status == SS_JOY) {
 			uint8_t joy = 0x00;
-			if(key_stat[0x27]) joy |= 0x80; // RIGHT (bit 7)
-			if(key_stat[0x25]) joy |= 0x40; // LEFT  (bit 6)
-			if(key_stat[0x28]) joy |= 0x20; // DOWN  (bit 5)
-			if(key_stat[0x26]) joy |= 0x10; // UP    (bit 4)
-			if(key_stat[0x20] || key_stat['Z']) joy |= 0x08; // TRIGGER 1: SPACE / Z (bit 3)
-			if(key_stat[0x10] || key_stat['X']) joy |= 0x04; // TRIGGER 2: SHIFT / X (bit 2)
+			if(key_stat[0x20] || key_stat['Z']) joy |= 0x80; // TRIGGER 1: 空中攻撃 / SPACE / Z (bit 7)
+			if(key_stat[0x10] || key_stat['X']) joy |= 0x40; // TRIGGER 2: 地上攻撃 / SHIFT / X (bit 6)
+			if(key_stat[0x25]) joy |= 0x20; // LEFT  (bit 5)
+			if(key_stat[0x27]) joy |= 0x10; // RIGHT (bit 4)
+			if(key_stat[0x28]) joy |= 0x08; // DOWN  (bit 3)
+			if(key_stat[0x26]) joy |= 0x04; // UP    (bit 2)
 			write_pio_ext(joy);
 			intr_flag &= ~IR_JOY;
 		}
