@@ -52,6 +52,7 @@ void DISPLAY::initialize()
 	*(palette_pc + COL_BEIGE     ) = RGB_COLOR(255, 198, 170);
 
 	memset(cgrom, 0, sizeof(cgrom));
+	memset(scr_buf, COL_BLACK, sizeof(scr_buf));
 	FILEIO* fio = new FILEIO();
 	if(fio->Fopen(create_local_path(_T("CGROM60.60")), FILEIO_READ_BINARY)) {
 		fio->Fread(cgrom, sizeof(cgrom), 1);
@@ -63,6 +64,7 @@ void DISPLAY::initialize()
 void DISPLAY::reset()
 {
 	vram_ptr = ram_ptr + 0xe000;
+	vline = 0;
 	if(d_vdp) {
 		d_vdp->set_vram_ptr(vram_ptr, 0x2000);
 	}
@@ -84,7 +86,24 @@ void DISPLAY::write_io8(uint32_t addr, uint32_t data)
 	}
 }
 
-void DISPLAY::draw_screen()
+void DISPLAY::write_signal(int id, uint32_t data, uint32_t mask)
+{
+	if(id == SIG_DISPLAY_VSYNC) {
+		if((data & mask) == 0) {
+			vline = 0;
+		}
+	} else if(id == SIG_DISPLAY_HSYNC) {
+		if((data & mask) != 0) {
+			// MC6847の垂直走査ライン(262ライン中、有効表示192ライン: v = 42〜233付近)
+			if(vline >= 42 && vline < 42 + 192) {
+				draw_line(vline - 42);
+			}
+			vline++;
+		}
+	}
+}
+
+void DISPLAY::draw_line(int y)
 {
 	static const uint8_t text_col[4] = {
 		COL_GREEN, COL_LIGHTGREEN, COL_RED, COL_BEIGE
@@ -99,108 +118,97 @@ void DISPLAY::draw_screen()
 		COL_BLACK, COL_ORANGE, COL_BLACK, COL_WHITE
 	};
 
-	uint8_t scr_buf[192 * 256];
+	int by = y / 12;
+	int l  = y % 12;
 
-	for(int y = 0; y < 192; y++) {
-		int by = y / 12;
-		int l  = y % 12;
+	for(int bx = 0; bx < 32; bx++) {
+		int char_ofs = by * 32 + bx;
+		uint8_t attr = *(vram_ptr + char_ofs);
+		bool ag     = ((attr & 0x80) != 0);
+		bool as     = ((attr & 0x40) != 0);
+		bool intext = ((attr & 0x20) != 0);
+		uint8_t gm  = ((attr >> 4) & 1) | ((attr >> 2) & 2) | (attr & 4);
+		bool css    = ((attr & 0x02) != 0);
+		bool inv    = ((attr & 0x01) != 0);
 
-		for(int bx = 0; bx < 32; bx++) {
-			int char_ofs = by * 32 + bx;
-			// 先頭(0x000)と現在ブロック(char_ofs)の両方を確認
-			uint8_t attr0 = *(vram_ptr + 0);
-			uint8_t attr  = *(vram_ptr + char_ofs);
-			
-			// テキストへの途中切り替え(AG=0)が指定されている場合は現在ブロックを優先
-			bool ag     = ((attr & 0x80) != 0);
-			bool as     = ((attr & 0x40) != 0);
-			bool intext = ((attr & 0x20) != 0);
-			uint8_t gm  = ((attr >> 4) & 1) | ((attr >> 2) & 2) | (attr & 4);
-			bool css    = ((attr & 0x02) != 0);
-			bool inv    = ((attr & 0x01) != 0);
+		int base_x = bx * 8;
+		uint8_t *dst = scr_buf + y * 256 + base_x;
 
-			int base_x = bx * 8;
-			uint8_t *dst = scr_buf + y * 256 + base_x;
+		if(!ag) {
+			uint8_t data = *(vram_ptr + 0x0200 + char_ofs);
+			if(!as) {
+				const uint8_t *pat_ptr = cgrom + data * 16;
+				int col_idx = (css ? 2 : 0) | (inv ? 1 : 0);
+				uint8_t col_fore = *(text_col + col_idx);
+				uint8_t col_back = *(text_col + (col_idx ^ 1));
 
-			if(!ag) {
-				uint8_t data = *(vram_ptr + 0x0200 + char_ofs);
-				if(!as) {
-					const uint8_t *pat_ptr = cgrom + data * 16;
-					int col_idx = (css ? 2 : 0) | (inv ? 1 : 0);
-					uint8_t col_fore = *(text_col + col_idx);
-					uint8_t col_back = *(text_col + (col_idx ^ 1));
-
-					uint8_t p = *(pat_ptr + l);
-					for(int b = 0; b < 8; b++) {
-						*(dst + b) = (p & (0x80 >> b)) ? col_fore : col_back;
-					}
-				} else {
-					const uint8_t *pat_ptr;
-					uint8_t col_fore;
-					if(intext) {
-						pat_ptr = sg6_pat + (data & 0x3f) * 12;
-						col_fore = (css ? 4 : 0) | ((data >> 6) & 3);
-					} else {
-						pat_ptr = sg4_pat + (data & 0x0f) * 12;
-						col_fore = (data >> 4) & 7;
-					}
-					uint8_t p = *(pat_ptr + l);
-					for(int b = 0; b < 8; b++) {
-						*(dst + b) = (p & (0x80 >> b)) ? col_fore : COL_BLACK;
-					}
+				uint8_t p = *(pat_ptr + l);
+				for(int b = 0; b < 8; b++) {
+					*(dst + b) = (p & (0x80 >> b)) ? col_fore : col_back;
 				}
 			} else {
-				// ツタンカーム等のカートリッジソフトは、グラフィックモード時のGMを先頭アトリビュートから継承しつつ
-				// ラインごとのアトリビュートでCSSやAGを切り替えるケースがある
-				uint8_t g_gm = ((attr0 >> 4) & 1) | ((attr0 >> 2) & 2) | (attr0 & 4);
-				if(gm == 7 || g_gm == 7) {
-					gm = 7;
-				}
-				uint8_t cg_base = css ? 4 : 0;
-				uint8_t rg_base = css ? 2 : 0;
-				int ystep = (gm <= 2) ? 3 : ((gm <= 4) ? 2 : 1);
-				int bytes_per_line = (gm == 0 || gm == 1 || gm == 3 || gm == 5) ? 16 : 32;
-
-				int vofs = 0x0200 + (y / ystep) * bytes_per_line + ((bytes_per_line == 16) ? (bx >> 1) : bx);
-				uint8_t data = *(vram_ptr + (vofs & 0x1fff));
-
-				if(gm == 0) {
-					uint8_t shift = (bx & 1) ? 0 : 4;
-					uint8_t c0 = cg_base | ((data >> (shift + 2)) & 3);
-					uint8_t c1 = cg_base | ((data >> shift) & 3);
-					*(dst + 0) = *(dst + 1) = *(dst + 2) = *(dst + 3) = c0;
-					*(dst + 4) = *(dst + 5) = *(dst + 6) = *(dst + 7) = c1;
-				} else if(gm == 2 || gm == 4 || gm == 6) {
-					*(dst + 0) = *(dst + 1) = cg_base | ((data >> 6) & 3);
-					*(dst + 2) = *(dst + 3) = cg_base | ((data >> 4) & 3);
-					*(dst + 4) = *(dst + 5) = cg_base | ((data >> 2) & 3);
-					*(dst + 6) = *(dst + 7) = cg_base | ((data >> 0) & 3);
-				} else if(gm == 1 || gm == 3 || gm == 5) {
-					uint8_t shift = (bx & 1) ? 0 : 4;
-					for(int b = 0; b < 4; b++) {
-						uint8_t c = *(rg_col + (rg_base | ((data >> (shift + 3 - b)) & 1)));
-						*(dst + b * 2) = *(dst + b * 2 + 1) = c;
-					}
+				const uint8_t *pat_ptr;
+				uint8_t col_fore;
+				if(intext) {
+					pat_ptr = sg6_pat + (data & 0x3f) * 12;
+					col_fore = (css ? 4 : 0) | ((data >> 6) & 3);
 				} else {
-					if(css) {
-						*(dst + 0) = *(bleed_even + ((data >> 6) & 3));
-						*(dst + 1) = *(bleed_odd  + ((data >> 6) & 3));
-						*(dst + 2) = *(bleed_even + ((data >> 4) & 3));
-						*(dst + 3) = *(bleed_odd  + ((data >> 4) & 3));
-						*(dst + 4) = *(bleed_even + ((data >> 2) & 3));
-						*(dst + 5) = *(bleed_odd  + ((data >> 2) & 3));
-						*(dst + 6) = *(bleed_even + ((data >> 0) & 3));
-						*(dst + 7) = *(bleed_odd  + ((data >> 0) & 3));
-					} else {
-						for(int b = 0; b < 8; b++) {
-							*(dst + b) = *(rg_col + ((data >> (7 - b)) & 1));
-						}
+					pat_ptr = sg4_pat + (data & 0x0f) * 12;
+					col_fore = (data >> 4) & 7;
+				}
+				uint8_t p = *(pat_ptr + l);
+				for(int b = 0; b < 8; b++) {
+					*(dst + b) = (p & (0x80 >> b)) ? col_fore : COL_BLACK;
+				}
+			}
+		} else {
+			uint8_t cg_base = css ? 4 : 0;
+			uint8_t rg_base = css ? 2 : 0;
+			int ystep = (gm <= 2) ? 3 : ((gm <= 4) ? 2 : 1);
+			int bytes_per_line = (gm == 0 || gm == 1 || gm == 3 || gm == 5) ? 16 : 32;
+
+			int vofs = 0x0200 + (y / ystep) * bytes_per_line + ((bytes_per_line == 16) ? (bx >> 1) : bx);
+			uint8_t data = *(vram_ptr + (vofs & 0x1fff));
+
+			if(gm == 0) {
+				uint8_t shift = (bx & 1) ? 0 : 4;
+				uint8_t c0 = cg_base | ((data >> (shift + 2)) & 3);
+				uint8_t c1 = cg_base | ((data >> shift) & 3);
+				*(dst + 0) = *(dst + 1) = *(dst + 2) = *(dst + 3) = c0;
+				*(dst + 4) = *(dst + 5) = *(dst + 6) = *(dst + 7) = c1;
+			} else if(gm == 2 || gm == 4 || gm == 6) {
+				*(dst + 0) = *(dst + 1) = cg_base | ((data >> 6) & 3);
+				*(dst + 2) = *(dst + 3) = cg_base | ((data >> 4) & 3);
+				*(dst + 4) = *(dst + 5) = cg_base | ((data >> 2) & 3);
+				*(dst + 6) = *(dst + 7) = cg_base | ((data >> 0) & 3);
+			} else if(gm == 1 || gm == 3 || gm == 5) {
+				uint8_t shift = (bx & 1) ? 0 : 4;
+				for(int b = 0; b < 4; b++) {
+					uint8_t c = *(rg_col + (rg_base | ((data >> (shift + 3 - b)) & 1)));
+					*(dst + b * 2) = *(dst + b * 2 + 1) = c;
+				}
+			} else {
+				if(css) {
+					*(dst + 0) = *(bleed_even + ((data >> 6) & 3));
+					*(dst + 1) = *(bleed_odd  + ((data >> 6) & 3));
+					*(dst + 2) = *(bleed_even + ((data >> 4) & 3));
+					*(dst + 3) = *(bleed_odd  + ((data >> 4) & 3));
+					*(dst + 4) = *(bleed_even + ((data >> 2) & 3));
+					*(dst + 5) = *(bleed_odd  + ((data >> 2) & 3));
+					*(dst + 6) = *(bleed_even + ((data >> 0) & 3));
+					*(dst + 7) = *(bleed_odd  + ((data >> 0) & 3));
+				} else {
+					for(int b = 0; b < 8; b++) {
+						*(dst + b) = *(rg_col + ((data >> (7 - b)) & 1));
 					}
 				}
 			}
 		}
 	}
+}
 
+void DISPLAY::draw_screen()
+{
 	for(int y = 0; y < 192; y++) {
 		scrntype_t* dest = emu->get_screen_buffer(y);
 		uint8_t* src = scr_buf + y * 256;
@@ -228,5 +236,6 @@ bool DISPLAY::process_state(FILEIO* state_fio, bool loading)
 	} else {
 		state_fio->FputInt32_LE((int)(vram_ptr - ram_ptr));
 	}
+	state_fio->StateValue(vline);
 	return true;
 }
