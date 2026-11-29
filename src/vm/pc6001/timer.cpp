@@ -274,8 +274,8 @@ void TIMER::update_intr()
 #endif
 	if(NewIRQ) {
 		d_cpu->write_signal(SIG_CPU_IRQ, 1, 1);
-//	} else {
-//		d_cpu->write_signal(SIG_CPU_IRQ, 0, 1);
+	} else {
+		d_cpu->write_signal(SIG_CPU_IRQ, 0, 1);
 	}
 }
 

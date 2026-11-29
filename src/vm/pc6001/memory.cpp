@@ -671,6 +671,38 @@ void MEMORY::draw_screen()
 			}
 		}
 	}
+
+	// --- ここから画面左上への簡易16進ダンプ表示 ---
+	static const uint8_t hex_font[16][5] = {
+		{7,5,5,5,7},{2,6,2,2,7},{7,1,7,4,7},{7,1,7,1,7},
+		{5,5,7,1,1},{7,4,7,1,7},{7,4,7,5,7},{7,1,1,1,1},
+		{7,5,7,5,7},{7,5,7,1,7},{7,5,7,5,5},{6,5,6,5,6},
+		{7,4,4,4,7},{6,5,5,5,6},{7,4,7,4,7},{7,4,7,4,4}
+	};
+	uint32_t pc = d_cpu->get_pc();
+	uint8_t vals[7] = {
+		(uint8_t)((pc >> 12) & 0xf), (uint8_t)((pc >> 8) & 0xf),
+		(uint8_t)((pc >> 4) & 0xf),  (uint8_t)(pc & 0xf),
+		(uint8_t)((portF0 >> 4) & 0xf), (uint8_t)(portF0 & 0xf),
+		(uint8_t)(portC1 & 0xf)
+	};
+	scrntype_t white = RGB_COLOR(255, 255, 255);
+	for(int i = 0; i < 7; i++) {
+		int ox = 10 + i * 16 + (i >= 4 ? 16 : 0);
+		for(int py = 0; py < 5; py++) {
+			scrntype_t* d0 = emu->get_screen_buffer(10 + py * 2);
+			scrntype_t* d1 = emu->get_screen_buffer(11 + py * 2);
+			if(!d0 || !d1) continue;
+			for(int px = 0; px < 3; px++) {
+				if(hex_font[vals[i]][py] & (4 >> px)) {
+					d0[ox + px * 2] = d0[ox + px * 2 + 1] = white;
+					d1[ox + px * 2] = d1[ox + px * 2 + 1] = white;
+				}
+			}
+		}
+	}
+	// --- ここまで ---
+
 #endif
 }
 
@@ -704,3 +736,4 @@ bool MEMORY::process_state(FILEIO* state_fio, bool loading)
 	}
 	return true;
 }
+
