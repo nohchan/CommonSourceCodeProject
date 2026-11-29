@@ -20,11 +20,12 @@ class TIMER;
 class DISPLAY : public DEVICE
 {
 private:
-	MC6847 *d_vdp;
-	TIMER *d_timer;
-
-	uint8_t *ram_ptr;
-	uint8_t *vram_ptr;
+	MC6847* d_vdp;
+	TIMER* d_timer;
+	uint8_t* ram_ptr;
+	uint8_t* vram_ptr;
+	uint8_t extfont[0x1000];
+	uint8_t screen[192][256];
 	
 public:
 	DISPLAY(VM_TEMPLATE* parent_vm, EMU* parent_emu) : DEVICE(parent_vm, parent_emu)
@@ -34,6 +35,7 @@ public:
 	~DISPLAY() {}
 	
 	// common functions
+	void initialize();
 	void reset();
 	void write_io8(uint32_t addr, uint32_t data);
 	bool process_state(FILEIO* state_fio, bool loading);
@@ -51,6 +53,6 @@ public:
 	{
 		d_timer = device;
 	}
-	void draw_screen(); // ← この1行を戻す
+	void draw_screen();
 };
 #endif
