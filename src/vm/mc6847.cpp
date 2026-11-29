@@ -236,8 +236,14 @@ void MC6847::load_font_image(const _TCHAR *file_path)
 		int len = (int)fio->Fread(tmp, 1, sizeof(tmp));
 		fio->Fclose();
 		
-		if(len >= 2048) {
-			// 256文字 x 8バイトを 1文字16バイト枠(+2ライン目から)に展開
+		if(len >= 4096) {
+			// 後半2KB (offset 2048) に標準英数字・カタカナが入っているROMに対応
+			for(int i = 0; i < 256; i++) {
+				for(int l = 0; l < 8; l++) {
+					extfont[i * 16 + l + 2] = tmp[2048 + i * 8 + l];
+				}
+			}
+		} else if(len >= 2048) {
 			for(int i = 0; i < 256; i++) {
 				for(int l = 0; l < 8; l++) {
 					extfont[i * 16 + l + 2] = tmp[i * 8 + l];
