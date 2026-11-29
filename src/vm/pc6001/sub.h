@@ -39,7 +39,7 @@ private:
 	int cmt_event_id;
 	bool skip;
 	uint8_t buffer[0x10000];
-	uint8_t play_buf[0x20000];
+	uint8_t play_buf[524288];
 
 	// PC6001V (cpus.cpp) 準拠ステートマシン
 	int cpu_status;
