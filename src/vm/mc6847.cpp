@@ -226,21 +226,11 @@ void MC6847::set_disp(bool val)
 
 void MC6847::load_font_image(const _TCHAR *file_path)
 {
-	memset(extfont, 0, sizeof(extfont));
-	
+	// external font
 	FILEIO* fio = new FILEIO();
 	if(fio->Fopen(file_path, FILEIO_READ_BINARY)) {
-		uint8_t tmp[4096];
-		int len = (int)fio->Fread(tmp, 1, sizeof(tmp));
+		fio->Fread(extfont, sizeof(extfont), 1);
 		fio->Fclose();
-		
-		if(len >= 2048) {
-			for(int i = 0; i < 256; i++) {
-				for(int l = 0; l < 8; l++) {
-					extfont[i * 16 + l + 2] = tmp[i * 8 + l];
-				}
-			}
-		}
 	}
 	delete fio;
 }
@@ -249,140 +239,21 @@ void MC6847::draw_screen()
 {
 	if(disabled) {
 		memset(screen, 0, sizeof(screen));
+	} else if(ag) {
+		switch(gm) {
+		case 0: draw_cg(4, 3); break;
+		case 1: draw_rg(2, 3); break;
+		case 2: draw_cg(2, 3); break;
+		case 3: draw_rg(2, 2); break;
+		case 4: draw_cg(2, 2); break;
+		case 5: draw_rg(2, 1); break;
+		case 6: draw_cg(2, 1); break;
+		case 7: draw_rg(1, 1); break;
+		}
 	} else {
-#ifdef _PC6001
-		// PC-6001専用：32x16ブロック(8x12ドット)ごとにアトリビュートを見て描画
-		static const uint8_t color_table[6] = {
-			GREEN, LIGHTGREEN, RED, BEIGE, BLACK, GREEN
-		};
-		static const uint8_t rg_color[4] = {
-			GREEN, LIGHTGREEN, BLACK, WHITE
-		};
-		static const uint8_t rg_bleed2[4] = {
-			BLACK, BLACK, CYAN, WHITE
-		};
-		static const uint8_t rg_bleed3[4] = {
-			BLACK, ORANGE, BLACK, WHITE
-		};
-
-		for(int by = 0; by < 16; by++) {
-			for(int bx = 0; bx < 32; bx++) {
-				int char_ofs = by * 32 + bx;
-				uint8_t attr = vram_ptr[char_ofs];
-				bool ag2     = ((attr & 0x80) != 0);
-				bool as2     = ((attr & 0x40) != 0);
-				bool intext2 = ((attr & 0x20) != 0);
-				uint8_t gm2  = ((attr >> 2) & 4) | ((attr >> 1) & 2) | ((attr >> 3) & 1);
-				bool css2    = ((attr & 0x02) != 0);
-				bool inv2    = ((attr & 0x01) != 0);
-
-				int base_x = bx * 8;
-				int base_y = by * 12;
-
-				if(!ag2) {
-					// テキスト / セミグラフィック (1ブロック = 1バイト)
-					uint8_t data = vram_ptr[0x200 + char_ofs];
-					uint8_t *pattern;
-					uint8_t col_fore, col_back;
-
-					if(!as2) {
-						pattern = intext2 ? &extfont[16 * data] : (uint8_t *)(&intfont[12 * (data & 0x3f)]);
-						int col = (css2 ? 2 : 0) | (inv2 ? 1 : 0);
-						col_fore = color_table[col];
-						col_back = color_table[col ^ 1];
-					} else {
-						if(intext2) {
-							pattern = &sg6[12 * (data & 0x3f)];
-							col_fore = (css2 ? 4 : 0) | ((data >> 6) & 3);
-						} else {
-							pattern = &sg4[12 * (data & 0x0f)];
-							col_fore = (data >> 4) & 7;
-						}
-						col_back = BLACK;
-					}
-					for(int l = 0; l < 12; l++) {
-						uint8_t pat = pattern[l];
-						uint8_t* dest = &screen[base_y + l][base_x];
-						for(int bit = 0; bit < 8; bit++) {
-							dest[bit] = (pat & (0x80 >> bit)) ? col_fore : col_back;
-						}
-					}
-				} else {
-					// グラフィックモード (gm2 に応じて 12ライン分を描画)
-					uint8_t col_base = css2 ? 4 : 0;
-					uint8_t rg_base  = css2 ? 2 : 0;
-					int ystep = (gm2 <= 2) ? 3 : ((gm2 <= 4) ? 2 : 1);
-					int bytes_per_line = (gm2 == 0) ? 16 : 32;
-
-					for(int l = 0; l < 12; l += ystep) {
-						int line = base_y + l;
-						int vofs = 0x200 + (line / ystep) * bytes_per_line + (bx / (gm2 == 0 ? 2 : 1));
-						uint8_t data = vram_ptr[vofs & 0x1fff];
-						uint8_t* dest = &screen[line][base_x];
-
-						if(gm2 == 0) {
-							// 64x64 4色 (1バイトで16ドット=2文字分)
-							uint8_t shift = (bx & 1) ? 0 : 4;
-							uint8_t c0 = col_base | ((data >> (shift + 2)) & 3);
-							uint8_t c1 = col_base | ((data >> shift) & 3);
-							dest[0] = dest[1] = dest[2] = dest[3] = c0;
-							dest[4] = dest[5] = dest[6] = dest[7] = c1;
-						} else if(gm2 == 2 || gm2 == 4 || gm2 == 6) {
-							// 128x64 / 96 / 192 4色 (1バイトで8ドット=1文字分)
-							dest[0] = dest[1] = col_base | ((data >> 6) & 3);
-							dest[2] = dest[3] = col_base | ((data >> 4) & 3);
-							dest[4] = dest[5] = col_base | ((data >> 2) & 3);
-							dest[6] = dest[7] = col_base | ((data >> 0) & 3);
-						} else if(gm2 == 1 || gm2 == 3 || gm2 == 5) {
-							// 128x64 / 96 / 192 2色 (1バイトで16ドット=2文字分)
-							uint8_t shift = (bx & 1) ? 0 : 4;
-							for(int b = 0; b < 4; b++) {
-								uint8_t c = rg_color[rg_base | ((data >> (shift + 3 - b)) & 1)];
-								dest[b * 2] = dest[b * 2 + 1] = c;
-							}
-						} else {
-							// gm2 == 7: 256x192 2色 (またはCSS=1でカラーにじみ)
-							if(css2) {
-								dest[0] = rg_bleed2[(data >> 6) & 3];
-								dest[1] = rg_bleed3[(data >> 6) & 3];
-								dest[2] = rg_bleed2[(data >> 4) & 3];
-								dest[3] = rg_bleed3[(data >> 4) & 3];
-								dest[4] = rg_bleed2[(data >> 2) & 3];
-								dest[5] = rg_bleed3[(data >> 2) & 3];
-								dest[6] = rg_bleed2[(data >> 0) & 3];
-								dest[7] = rg_bleed3[(data >> 0) & 3];
-							} else {
-								for(int b = 0; b < 8; b++) {
-									dest[b] = rg_color[(data >> (7 - b)) & 1];
-								}
-							}
-						}
-						for(int s = 1; s < ystep; s++) {
-							my_memcpy(&screen[line + s][base_x], dest, 8);
-						}
-					}
-				}
-			}
-		}
-#else
-		// 他機種用の既存コードそのまま
-		if(ag) {
-			switch(gm) {
-			case 0: draw_cg(4, 3); break;
-			case 1: draw_rg(2, 3); break;
-			case 2: draw_cg(2, 3); break;
-			case 3: draw_rg(2, 2); break;
-			case 4: draw_cg(2, 2); break;
-			case 5: draw_rg(2, 1); break;
-			case 6: draw_cg(2, 1); break;
-			case 7: draw_rg(1, 1); break;
-			}
-		} else {
-			draw_alpha();
-		}
-#endif
+		draw_alpha();
 	}
-	
+
 	// copy to screen
 	for(int y = 0; y < 192; y++) {
 		scrntype_t* dest = emu->get_screen_buffer(y);
@@ -395,7 +266,7 @@ void MC6847::draw_screen()
 void MC6847::draw_cg(int xofs, int yofs)
 {
 	uint8_t color = css ? 4 : 0;
-	int ofs = 0;
+	int ofs = MC6847_VRAM_OFS;
 	
 	for(int y = 0; y < 192; y += yofs) {
 		for(int x = 0; x < 256; x += xofs * 4) {
@@ -438,7 +309,7 @@ void MC6847::draw_rg(int xofs, int yofs)
 		BLACK, ORANGE, BLACK, WHITE
 	};
 	uint8_t color = css ? 2 : 0;
-	int ofs = 0;
+	int ofs = MC6847_VRAM_OFS;
 	
 	for(int y = 0; y < 192; y += yofs) {
 		for(int x = 0; x < 256; x += xofs * 8) {
