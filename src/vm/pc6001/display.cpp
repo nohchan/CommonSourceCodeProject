@@ -66,10 +66,10 @@ void DISPLAY::draw_screen()
 
 		// ライン先頭でのアトリビュートラッチ (PC6001V Draw1line1 準拠)
 		uint8_t attr0 = vram_ptr[(vaddr * 32 + haddr) & 0x1ff];
-		bool at_ag  = ((attr0 & 0x40) != 0);
-		bool at_as  = ((attr0 & 0x20) != 0);
-		bool at_ie  = ((attr0 & 0x10) != 0);
-		uint8_t at_gm = ((attr0 >> 1) & 0x07);
+		bool at_ag  = ((attr0 & 0x80) == 0); // ← bit7 が 0 のときグラフィック、1 のときテキスト
+		bool at_as  = ((attr0 & 0x40) != 0);
+		bool at_ie  = ((attr0 & 0x20) != 0);
+		uint8_t at_gm = ((attr0 & 0x04) | ((attr0 & 0x08) >> 2) | ((attr0 & 0x10) >> 4));
 		bool at_css = ((attr0 & 0x02) != 0);
 		bool at_inv = ((attr0 & 0x01) != 0);
 
@@ -81,10 +81,10 @@ void DISPLAY::draw_screen()
 			if(!at_ag) {
 				// テキスト / セミグラフィック時は1バイトごとにアトリビュートを再ラッチ
 				uint8_t attr = vram_ptr[a_ofs];
-				at_ag  = ((attr & 0x40) != 0);
-				at_as  = ((attr & 0x20) != 0);
-				at_ie  = ((attr & 0x10) != 0);
-				at_gm = ((attr >> 1) & 0x07); // ← ここも attr0 と同じにする
+				at_ag  = ((attr & 0x80) == 0); // ← ここも == 0 にする
+				at_as  = ((attr & 0x40) != 0);
+				at_ie  = ((attr & 0x20) != 0);
+				at_gm  = ((attr & 0x04) | ((attr & 0x08) >> 2) | ((attr & 0x10) >> 4));
 				at_css = ((attr & 0x02) != 0);
 				at_inv = ((attr & 0x01) != 0);
 			}
