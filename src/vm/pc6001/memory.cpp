@@ -133,9 +133,15 @@ void MEMORY::reset()
 	portC9 = 0x00;
 	portCA = 0x00;
 //	portF0 = 0x11;
-	portF0 = 0x05;
-	portF1 = 0xdd;
-	portF2 = 0x00;
+//	portF0 = 0x05;
+//	portF1 = 0xdd;
+//	portF2 = 0x00;
+	portF0 = 0x71; // PC6001V INIT_RF0 準拠
+	portF1 = 0xdd; // PC6001V INIT_RF1 準拠
+	portF2 = 0x50; // PC6001V INIT_RF2 準拠
+	portC8 = 0x00;
+	portC9 = 0x00;
+	portCA = 0x00;
 
 	for(int i = 0; i < 16; i++) {
 		port40[i] = i;
@@ -171,65 +177,61 @@ void MEMORY::update_bank()
 		write_enable[i] = (i >= 4) || (i >= 2 && !inserted);
 	}
 #else
-	// Read bank selection (port F0)
+#if defined(_PC6001MK2SR) || defined(_PC6601SR)
+	if(static_cast<VM*>(vm)->sr_mode) {
+		for(int blk = 0; blk < 4; blk++) {
+			int b0 = blk * 2;
+			int b1 = blk * 2 + 1;
+			read_bank[b0] = BASICROM + ((port60[b0] & 0x0f) * 0x2000);
+			read_bank[b1] = BASICROM + ((port60[b1] & 0x0f) * 0x2000);
+			write_bank[b0] = RAM + b0 * 0x2000;
+			write_bank[b1] = RAM + b1 * 0x2000;
+			write_enable[b0] = true;
+			write_enable[b1] = true;
+		}
+		return;
+	}
+#endif
+	uint8_t* kptr0 = (portC2 & 0x01) ? (KANJIROM + ((portC2 & 0x02) ? 0x4000 : 0x0000)) : VOICEROM;
+	uint8_t* kptr1 = kptr0 + 0x2000;
+	uint8_t* erom0 = inserted ? EXTROM2 : EmptyRAM;
+	uint8_t* erom1 = inserted ? EXTROM1 : EmptyRAM;
+
+	uint8_t nibbles = {
+		(uint8_t)(portF0 & 0x0f),
+		(uint8_t)((portF0 >> 4) & 0x0f),
+		(uint8_t)(portF1 & 0x0f),
+		(uint8_t)((portF1 >> 4) & 0x0f)
+	};
+
 	for(int blk = 0; blk < 4; blk++) {
-		uint8_t sel = (portF0 >> (blk * 2)) & 0x03;
 		int b0 = blk * 2;
 		int b1 = blk * 2 + 1;
-		switch(sel) {
-		case 0: // Internal RAM
-			read_bank[b0] = RAM + b0 * 0x2000;
-			read_bank[b1] = RAM + b1 * 0x2000;
-			break;
-		case 1: // Basic ROM / System ROM
-#if defined(_PC6001MK2SR) || defined(_PC6601SR)
-			if(static_cast<VM*>(vm)->sr_mode) {
-				read_bank[b0] = BASICROM + ((port60[b0] & 0x0f) * 0x2000);
-				read_bank[b1] = BASICROM + ((port60[b1] & 0x0f) * 0x2000);
-			} else
-#endif
-			{
-				if(blk < 2) {
-					read_bank[b0] = BASICROM + b0 * 0x2000;
-					read_bank[b1] = BASICROM + b1 * 0x2000;
-				} else {
-					read_bank[b0] = EmptyRAM;
-					read_bank[b1] = EmptyRAM;
-				}
-			}
-			break;
-		case 2: // Voice / Kanji / CG ROM (port F1)
-			{
-				uint8_t vsel = (portF1 >> (blk * 2)) & 0x03;
-				if(vsel == 0) {
-					read_bank[b0] = VOICEROM;
-					read_bank[b1] = VOICEROM + 0x2000;
-				} else if(vsel == 1) {
-					int kofs = (portC2 & 0x01) ? 0x4000 : 0x0000;
-					read_bank[b0] = KANJIROM + kofs;
-					read_bank[b1] = KANJIROM + kofs + 0x2000;
-				} else if(vsel == 2) {
-					read_bank[b0] = CGROM1;
-					read_bank[b1] = CGROM1 + 0x2000;
-				} else {
-					read_bank[b0] = EmptyRAM;
-					read_bank[b1] = EmptyRAM;
-				}
-			}
-			break;
-		case 3: // External Cartridge ROM
-			if(inserted) {
-				read_bank[b0] = EXTROM1;
-				read_bank[b1] = EXTROM2;
-			} else {
-				read_bank[b0] = EmptyRAM;
-				read_bank[b1] = EmptyRAM;
-			}
-			break;
+		uint8_t* brom0 = (blk & 1) ? (BASICROM + 0x4000) : BASICROM;
+		uint8_t* brom1 = brom0 + 0x2000;
+
+		switch(nibbles[blk]) {
+		case 0x00: read_bank[b0] = EmptyRAM;         read_bank[b1] = EmptyRAM;         break;
+		case 0x01: read_bank[b0] = brom0;            read_bank[b1] = brom1;            break;
+		case 0x02: read_bank[b0] = kptr0;            read_bank[b1] = kptr1;            break;
+		case 0x03: read_bank[b0] = erom0;            read_bank[b1] = erom0;            break;
+		case 0x04: read_bank[b0] = erom1;            read_bank[b1] = erom1;            break;
+		case 0x05: read_bank[b0] = kptr0;            read_bank[b1] = brom1;            break;
+		case 0x06: read_bank[b0] = brom0;            read_bank[b1] = kptr1;            break;
+		case 0x07: read_bank[b0] = erom1;            read_bank[b1] = erom0;            break;
+		case 0x08: read_bank[b0] = erom0;            read_bank[b1] = erom1;            break;
+		case 0x09: read_bank[b0] = erom0;            read_bank[b1] = brom1;            break;
+		case 0x0a: read_bank[b0] = brom0;            read_bank[b1] = erom0;            break;
+		case 0x0b: read_bank[b0] = erom1;            read_bank[b1] = kptr1;            break;
+		case 0x0c: read_bank[b0] = kptr0;            read_bank[b1] = erom1;            break;
+		case 0x0d: read_bank[b0] = RAM + b0 * 0x2000; read_bank[b1] = RAM + b1 * 0x2000; break;
+		case 0x0e: read_bank[b0] = RAM + b0 * 0x2000; read_bank[b1] = RAM + b1 * 0x2000; break;
+		case 0x0f: read_bank[b0] = EmptyRAM;         read_bank[b1] = EmptyRAM;         break;
 		}
 	}
+
 	if(CGSW93 && !(portF0 & 0x0c)) {
-		read_bank[3] = CGROM1;
+		read_bank = CGROM1;
 	}
 
 	// Write bank selection (port F2)
