@@ -493,10 +493,12 @@ void MEMORY::draw_screen()
 	static const uint16_t vram_head_mk2[] = { 0x8000, 0xc000, 0x0000, 0x4000 };
 
 //	bool n60_mode = (portC1 & 0x02) ? true : false;
-	bool n60_mode = (portC1 & 0x02) ? false : true;
+	bool n60_mode = !(portC1 & 0x02);               // bit1が0のときN60モード、1のときN60mモード
 	bool gfx_mode = (portC1 & 0x04) ? true : false;
 	bool w80_mode = (portC1 & 0x01) ? false : true;
-	int page = (portB0 >> 1) & 3;
+//	int page = (portB0 >> 1) & 3;
+	// VDG6::SetAttrAddr 準拠: bit2を反転してページ番号(0..3)を作る
+	int page = (((~portB0 & 0x04) | (portB0 & 0x02)) >> 1) & 3;
 
 #if defined(_PC6001MK2SR) || defined(_PC6601SR)
 	if(static_cast<VM*>(vm)->sr_mode) {
@@ -609,7 +611,8 @@ void MEMORY::draw_screen()
 			for(int row = 0; row < 20; row++) {
 				for(int col = 0; col < cols; col++) {
 					uint8_t attr = vbase[row * cols + col];
-					uint8_t ch   = vbase[0x800 + row * cols + col];
+//					uint8_t ch   = vbase[0x800 + row * cols + col];
+					uint8_t ch   = vbase[0x400 + row * cols + col]; // ← 0x800 を 0x400 に修正！
 					uint8_t fg_idx = (attr & 0x07) ? ((attr & 0x07) + 8) : 15;
 					uint8_t bg_idx = ((attr >> 4) & 0x07) ? (((attr >> 4) & 0x07) + 8) : 0;
 					scrntype_t fg = palette_pc[fg_idx];
