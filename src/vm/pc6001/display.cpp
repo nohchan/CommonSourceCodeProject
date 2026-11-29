@@ -90,19 +90,13 @@ void DISPLAY::draw_screen()
 			}
 
 			if(at_ag) {
-				// グラフィックモード時も2バイトごとにAG/GMを再ラッチ
-				uint8_t attr = vram_ptr[a_ofs];
-				at_ag = ((attr & 0x80) != 0);
-				at_gm = ((attr & 0x04) | ((attr & 0x08) >> 2) | ((attr & 0x10) >> 4));
-				at_css = ((attr & 0x02) != 0);
-
 				uint8_t d = data_ptr[d_ofs];
 				uint8_t* dest = &screen[y][x];
 
 				if(at_gm == 7) {
 					// 256x192 2-color (RG6)
 					uint8_t fg = at_css ? 4 : 0;
-					uint8_t bg = at_css ? 8 : 9;
+					uint8_t bg = 8; // BLACK (黒背景に緑/白ドット)
 					for(int b = 0; b < 8; b++) {
 						dest[b] = (d & (0x80 >> b)) ? fg : bg;
 					}
