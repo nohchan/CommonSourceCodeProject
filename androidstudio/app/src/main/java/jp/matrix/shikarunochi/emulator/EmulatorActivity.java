@@ -246,6 +246,8 @@ public class EmulatorActivity extends NativeActivity {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                     finishAndRemoveTask(); // API level 21+
                 }
+                android.os.Process.killProcess(android.os.Process.myPid());
+                System.exit(0);
             }
         });
     }
