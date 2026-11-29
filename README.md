@@ -12,6 +12,8 @@
   - フォルダ記憶＆[UP] 時の即座位置復元
 * (MSX)
   - MSXの16KB ROM（TEXT ポインタ起動）の対応
+* (PC-6001)
+  - 1部のカートリッジ。テープのゲームも動くようにした
  
 ## Screenshots
 
@@ -26,9 +28,11 @@
   <tr><td colspan="2"></td></tr>
   <tr>
     <td width="50%" align="center"><img src="screenshots/msx_Iligks_episode_IV.jpg" alt="Iligks" valign="bottom"></td>
+    <td width="50%" align="center"><img src="screenshots/P60_xevious.jpg" alt="Iligks" valign="bottom"></td>
   </tr>
   <tr>
     <td valign="top" width="50%" align="center">イリーガス EpisodeIV(MSX)</td>
+    <td valign="top" width="50%" align="center">PC-6001 画面</td>
   </tr>
   <tr><td colspan="2"></td></tr>
  </table>
