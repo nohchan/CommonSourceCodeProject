@@ -1697,7 +1697,7 @@ void android_main(struct android_app *state) {
 #else
             engine_term_display(&engine);
 #endif
-            return;
+            exit(0);
         }
         if (resetFlag == true) {
             engine.animating = 0;
@@ -8657,6 +8657,8 @@ Java_jp_matrix_shikarunochi_emulator_EmulatorActivity_exitSelectCallback(JNIEnv 
     }
     // doFinishメソッドを呼び出す
     env->CallVoidMethod(thiz, midDoFinish);
+    usleep(100000); // Java側のfinishAndRemoveTask()が完了するまで0.1秒だけ待つ
+    exit(0);        // C++プロセスを即座に完全終了させる
 }
 
 int lastMouseMethod = 0;
