@@ -14,6 +14,15 @@
 #include "../emu.h"
 #include "device.h"
 
+#ifdef _PC6001
+#define MC6847_ATTR_OFS		0
+#define MC6847_VRAM_OFS		0x200
+#define MC6847_ATTR_AS		0x40
+#define MC6847_ATTR_INTEXT	0x20
+#define MC6847_ATTR_CSS		0x02
+#define MC6847_ATTR_INV		0x01
+#endif
+
 #define SIG_MC6847_AG		0
 #define SIG_MC6847_AS		1
 #define SIG_MC6847_INTEXT	2
