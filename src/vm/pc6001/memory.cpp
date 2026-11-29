@@ -491,14 +491,6 @@ void MEMORY::draw_screen()
 	static const uint16_t vram_head_n60[] = { 0xc000, 0xe000, 0x8000, 0xa000 };
 	static const uint16_t vram_head_mk2[] = { 0x8000, 0xc000, 0x0000, 0x4000 };
 
-	if(CRTKILL) {
-		for(int y = 0; y < SCREEN_HEIGHT; y++) {
-			scrntype_t* dest = emu->get_screen_buffer(y);
-			if(dest) memset(dest, 0, SCREEN_WIDTH * sizeof(scrntype_t));
-		}
-		return;
-	}
-
 	bool n60_mode = (portC1 & 0x02) ? true : false;
 	bool gfx_mode = (portC1 & 0x04) ? true : false;
 	bool w80_mode = (portC1 & 0x01) ? false : true;
@@ -616,8 +608,10 @@ void MEMORY::draw_screen()
 				for(int col = 0; col < cols; col++) {
 					uint8_t attr = vbase[row * cols + col];
 					uint8_t ch   = vbase[0x800 + row * cols + col];
-					scrntype_t fg = palette_pc[(attr & 0x07) ? ((attr & 0x07) + 8) : 0];
-					scrntype_t bg = palette_pc[((attr >> 4) & 0x07) ? (((attr >> 4) & 0x07) + 8) : 0];
+					uint8_t fg_idx = (attr & 0x07) ? ((attr & 0x07) + 8) : 15;
+					uint8_t bg_idx = ((attr >> 4) & 0x07) ? (((attr >> 4) & 0x07) + 8) : 0;
+					scrntype_t fg = palette_pc[fg_idx];
+					scrntype_t bg = palette_pc[bg_idx];
 					if(attr & 0x08) { scrntype_t tmp = fg; fg = bg; bg = tmp; }
 
 					for(int py = 0; py < 16; py++) {
