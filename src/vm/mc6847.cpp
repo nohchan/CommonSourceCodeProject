@@ -226,24 +226,15 @@ void MC6847::set_disp(bool val)
 
 void MC6847::load_font_image(const _TCHAR *file_path)
 {
-	// ゼロクリア（9〜16ライン目を空白にするため必須）
 	memset(extfont, 0, sizeof(extfont));
 	
-	// external font
 	FILEIO* fio = new FILEIO();
 	if(fio->Fopen(file_path, FILEIO_READ_BINARY)) {
 		uint8_t tmp[4096];
 		int len = (int)fio->Fread(tmp, 1, sizeof(tmp));
 		fio->Fclose();
 		
-		if(len >= 4096) {
-			// 後半2KB (offset 2048) に標準英数字・カタカナが入っているROMに対応
-			for(int i = 0; i < 256; i++) {
-				for(int l = 0; l < 8; l++) {
-					extfont[i * 16 + l + 2] = tmp[2048 + i * 8 + l];
-				}
-			}
-		} else if(len >= 2048) {
+		if(len >= 2048) {
 			for(int i = 0; i < 256; i++) {
 				for(int l = 0; l < 8; l++) {
 					extfont[i * 16 + l + 2] = tmp[i * 8 + l];
