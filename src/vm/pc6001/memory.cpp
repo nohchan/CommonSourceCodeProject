@@ -132,7 +132,8 @@ void MEMORY::reset()
 	portC8 = 0x00;
 	portC9 = 0x00;
 	portCA = 0x00;
-	portF0 = 0x11;
+//	portF0 = 0x11;
+	portF0 = 0x05;
 	portF1 = 0xdd;
 	portF2 = 0x00;
 
@@ -491,7 +492,8 @@ void MEMORY::draw_screen()
 	static const uint16_t vram_head_n60[] = { 0xc000, 0xe000, 0x8000, 0xa000 };
 	static const uint16_t vram_head_mk2[] = { 0x8000, 0xc000, 0x0000, 0x4000 };
 
-	bool n60_mode = (portC1 & 0x02) ? true : false;
+//	bool n60_mode = (portC1 & 0x02) ? true : false;
+	bool n60_mode = (portC1 & 0x02) ? false : true;
 	bool gfx_mode = (portC1 & 0x04) ? true : false;
 	bool w80_mode = (portC1 & 0x01) ? false : true;
 	int page = (portB0 >> 1) & 3;
