@@ -42,7 +42,16 @@ void DISPLAY::write_io8(uint32_t addr, uint32_t data)
 void DISPLAY::draw_screen()
 {
 	if(d_vdp) {
-		d_vdp->set_vram_ptr(vram_ptr, 0x2000);
+		uint8_t attr = vram_ptr[0];
+		// PC6001V (vdg.cpp) と同じビット配置で GM を計算
+		uint8_t gm = ((attr >> 2) & 4) | ((attr >> 1) & 2) | ((attr >> 3) & 1);
+		
+		d_vdp->write_signal(SIG_MC6847_AG,     (attr & 0x80) ? 1 : 0, 1);
+		d_vdp->write_signal(SIG_MC6847_AS,     (attr & 0x40) ? 1 : 0, 1);
+		d_vdp->write_signal(SIG_MC6847_INTEXT, (attr & 0x20) ? 1 : 0, 1);
+		d_vdp->write_signal(SIG_MC6847_GM,     gm, 0x07);
+		d_vdp->write_signal(SIG_MC6847_CSS,    (attr & 0x02) ? 1 : 0, 1);
+		d_vdp->write_signal(SIG_MC6847_INV,    (attr & 0x01) ? 1 : 0, 1);
 		d_vdp->draw_screen();
 	}
 }
