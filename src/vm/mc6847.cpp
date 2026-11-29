@@ -239,54 +239,21 @@ void MC6847::draw_screen()
 {
 	if(disabled) {
 		memset(screen, 0, sizeof(screen));
+	} else if(ag) {
+		switch(gm) {
+		case 0: draw_cg(4, 3); break;
+		case 1: draw_rg(2, 3); break;
+		case 2: draw_cg(2, 3); break;
+		case 3: draw_rg(2, 2); break;
+		case 4: draw_cg(2, 2); break;
+		case 5: draw_rg(2, 1); break;
+		case 6: draw_cg(2, 1); break;
+		case 7: draw_rg(1, 1); break;
+		}
 	} else {
-#ifdef _PC6001
-		// PC-6001専用：16行（各12ライン）ごとにアトリビュートを参照して描画
-		for(int by = 0; by < 16; by++) {
-			uint8_t attr = vram_ptr[by * 32];
-			bool row_ag  = ((attr & 0x80) != 0);
-			uint8_t row_gm = ((attr >> 4) & 1) | ((attr >> 2) & 2) | (attr & 4);
-			bool row_css = ((attr & 0x02) != 0);
-			int y_start  = by * 12;
-			int y_end    = y_start + 12;
-
-			if(row_ag) {
-				// グラフィック時は行ごとのCSSを反映
-				bool saved_css = css;
-				css = row_css;
-				switch(row_gm) {
-				case 0: draw_cg(4, 3, y_start, y_end); break;
-				case 1: draw_rg(2, 3, y_start, y_end); break;
-				case 2: draw_cg(2, 3, y_start, y_end); break;
-				case 3: draw_rg(2, 2, y_start, y_end); break;
-				case 4: draw_cg(2, 2, y_start, y_end); break;
-				case 5: draw_rg(2, 1, y_start, y_end); break;
-				case 6: draw_cg(2, 1, y_start, y_end); break;
-				case 7: draw_rg(1, 1, y_start, y_end); break;
-				}
-				css = saved_css;
-			} else {
-				draw_alpha(y_start, y_end);
-			}
-		}
-#else
-		if(ag) {
-			switch(gm) {
-			case 0: draw_cg(4, 3, 0, 192); break;
-			case 1: draw_rg(2, 3, 0, 192); break;
-			case 2: draw_cg(2, 3, 0, 192); break;
-			case 3: draw_rg(2, 2, 0, 192); break;
-			case 4: draw_cg(2, 2, 0, 192); break;
-			case 5: draw_rg(2, 1, 0, 192); break;
-			case 6: draw_cg(2, 1, 0, 192); break;
-			case 7: draw_rg(1, 1, 0, 192); break;
-			}
-		} else {
-			draw_alpha(0, 192);
-		}
-#endif
+		draw_alpha();
 	}
-
+	
 	// copy to screen
 	for(int y = 0; y < 192; y++) {
 		scrntype_t* dest = emu->get_screen_buffer(y);
@@ -296,13 +263,12 @@ void MC6847::draw_screen()
 	}
 }
 
-void MC6847::draw_cg(int xofs, int yofs, int y_start, int y_end)
+void MC6847::draw_cg(int xofs, int yofs)
 {
 	uint8_t color = css ? 4 : 0;
-	int bytes_per_line = (xofs == 4) ? 16 : 32;
-	int ofs = MC6847_VRAM_OFS + (y_start / yofs) * bytes_per_line;
+	int ofs = 0;
 	
-	for(int y = y_start; y < y_end; y += yofs) {
+	for(int y = 0; y < 192; y += yofs) {
 		for(int x = 0; x < 256; x += xofs * 4) {
 			uint8_t data = vram_ptr[ofs];
 			if(++ofs >= vram_size) {
@@ -331,7 +297,7 @@ void MC6847::draw_cg(int xofs, int yofs, int y_start, int y_end)
 	}
 }
 
-void MC6847::draw_rg(int xofs, int yofs, int y_start, int y_end)
+void MC6847::draw_rg(int xofs, int yofs)
 {
 	static const uint8_t color_table[4] = {
 		GREEN, LIGHTGREEN, BLACK, WHITE
@@ -343,10 +309,9 @@ void MC6847::draw_rg(int xofs, int yofs, int y_start, int y_end)
 		BLACK, ORANGE, BLACK, WHITE
 	};
 	uint8_t color = css ? 2 : 0;
-	int bytes_per_line = (xofs == 2) ? 16 : 32;
-	int ofs = MC6847_VRAM_OFS + (y_start / yofs) * bytes_per_line;
+	int ofs = 0;
 	
-	for(int y = y_start; y < y_end; y += yofs) {
+	for(int y = 0; y < 192; y += yofs) {
 		for(int x = 0; x < 256; x += xofs * 8) {
 			uint8_t data = vram_ptr[ofs];
 			if(++ofs >= vram_size) {
@@ -364,7 +329,6 @@ void MC6847::draw_rg(int xofs, int yofs, int y_start, int y_end)
 				dest[12] = dest[13] = color_table[color | ((data >> 1) & 1)];
 				dest[14] = dest[15] = color_table[color | ((data >> 0) & 1)];
 			} else if(css) {
-				// color bleed in black/white pattern
 				dest[0] = color_table2[(data >> 6) & 3];
 				dest[1] = color_table3[(data >> 6) & 3];
 				dest[2] = color_table2[(data >> 4) & 3];
@@ -393,11 +357,11 @@ void MC6847::draw_rg(int xofs, int yofs, int y_start, int y_end)
 	}
 }
 
-void MC6847::draw_alpha(int y_start, int y_end)
+void MC6847::draw_alpha()
 {
-	int ofs = (y_start / 12) * 32;
+	int ofs = 0;
 	
-	for(int y = y_start; y < y_end; y += 12) {
+	for(int y = 0; y < 192; y += 12) {
 		for(int x = 0; x < 256; x += 8) {
 			uint8_t data = vram_ptr[ofs + MC6847_VRAM_OFS];
 #ifdef MC6847_ATTR_OFS
@@ -406,7 +370,6 @@ void MC6847::draw_alpha(int y_start, int y_end)
 			if(++ofs >= vram_size) {
 				ofs = 0;
 			}
-			// vram data bits may be connected to mode signals
 			bool as2 = as;
 			bool intext2 = intext;
 			bool css2 = css;
@@ -441,18 +404,13 @@ void MC6847::draw_alpha(int y_start, int y_end)
 			uint8_t col_fore, col_back;
 			if(!as2) {
 				if(intext2) {
-					// external alphanumerics
 					pattern = &extfont[16 * data];
 				} else {
-					// internal alphanumerics
 					pattern = (uint8_t *)(&intfont[12 * (data & 0x3f)]);
 				}
-				// note: we need to overwrite the color table by each driver
 				static const uint8_t color_table[6] = {
 #ifdef _PHC20
 					WHITE, GRAY, WHITE, GRAY, WHITE, GRAY
-#elif defined(_PC6001)
-					GREEN, LIGHTGREEN, RED, BEIGE, BLACK, GREEN
 #else
 					LIGHTGREEN, GREEN, BEIGE, RED, GREEN, BLACK
 #endif
@@ -462,11 +420,9 @@ void MC6847::draw_alpha(int y_start, int y_end)
 				col_back = color_table[col ^ 1];
 			} else {
 				if(intext2) {
-					// semiggraphics 6
 					pattern = &sg6[12 * (data & 0x3f)];
 					col_fore = (css2 ? 4 : 0) | ((data >> 6) & 3);
 				} else {
-					// semiggraphics 4
 					pattern = &sg4[12 * (data & 0x0f)];
 					col_fore = (data >> 4) & 7;
 				}
@@ -514,4 +470,3 @@ bool MC6847::process_state(FILEIO* state_fio, bool loading)
 	state_fio->StateValue(disabled);
 	return true;
 }
-

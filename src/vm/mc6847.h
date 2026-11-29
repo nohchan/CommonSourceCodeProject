@@ -14,15 +14,6 @@
 #include "../emu.h"
 #include "device.h"
 
-#ifdef _PC6001
-#define MC6847_ATTR_OFS		0
-#define MC6847_VRAM_OFS		0x200
-#define MC6847_ATTR_AS		0x40
-#define MC6847_ATTR_INTEXT	0x20
-#define MC6847_ATTR_CSS		0x02
-#define MC6847_ATTR_INV		0x01
-#endif
-
 #define SIG_MC6847_AG		0
 #define SIG_MC6847_AS		1
 #define SIG_MC6847_INTEXT	2
@@ -37,7 +28,6 @@ class MC6847 : public DEVICE
 private:
 	DEVICE *d_cpu;
 	
-	// output signals
 	outputs_t outputs_vsync;
 	outputs_t outputs_hsync;
 	
@@ -61,10 +51,9 @@ private:
 	void set_vsync(bool val);
 	void set_hsync(bool val);
 	void set_disp(bool val);
-	// src/vm/mc6847.h の該当箇所
-	void draw_cg(int xofs, int yofs, int y_start, int y_end);
-	void draw_rg(int xofs, int yofs, int y_start, int y_end);
-	void draw_alpha(int y_start, int y_end);
+	void draw_cg(int xofs, int yofs);
+	void draw_rg(int xofs, int yofs);
+	void draw_alpha();
 	
 public:
 	MC6847(VM_TEMPLATE* parent_vm, EMU* parent_emu) : DEVICE(parent_vm, parent_emu)
@@ -78,7 +67,6 @@ public:
 	}
 	~MC6847() {}
 	
-	// common functions
 	void initialize();
 	void reset();
 	void write_signal(int id, uint32_t data, uint32_t mask);
@@ -87,7 +75,6 @@ public:
 	void update_timing(int new_clocks, double new_frames_per_sec, int new_lines_per_frame);
 	bool process_state(FILEIO* state_fio, bool loading);
 	
-	// unique functions
 	void set_context_cpu(DEVICE* device)
 	{
 		d_cpu = device;
@@ -109,4 +96,3 @@ public:
 };
 
 #endif
-
