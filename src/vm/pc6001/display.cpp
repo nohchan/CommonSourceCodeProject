@@ -43,8 +43,8 @@ void DISPLAY::draw_screen()
 {
 	if(d_vdp) {
 		uint8_t attr = vram_ptr[0];
-		// PC6001V (vdg.cpp) と同じビット配置で GM を計算
-		uint8_t gm = ((attr >> 2) & 4) | ((attr >> 1) & 2) | ((attr >> 3) & 1);
+		// 修正後（PC-6001のアトリビュート仕様：bit4=GM0, bit3=GM1, bit2=GM2）
+		uint8_t gm = ((attr >> 4) & 1) | ((attr >> 2) & 2) | (attr & 4);
 		
 		d_vdp->write_signal(SIG_MC6847_AG,     (attr & 0x80) ? 1 : 0, 1);
 		d_vdp->write_signal(SIG_MC6847_AS,     (attr & 0x40) ? 1 : 0, 1);
