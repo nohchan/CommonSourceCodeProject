@@ -6,11 +6,12 @@
 #include "../device.h"
 
 class TIMER;
+class MC6847;
 
 class DISPLAY : public DEVICE
 {
 private:
-	DEVICE *d_vdp;
+	MC6847 *d_vdp;
 	TIMER *d_timer;
 	
 	uint8_t *vram_ptr;
@@ -30,7 +31,7 @@ public:
 	void write_io8(uint32_t addr, uint32_t data);
 	bool process_state(FILEIO* state_fio, bool loading);
 	
-	void set_context_vdp(DEVICE* device)
+	void set_context_vdp(MC6847* device)
 	{
 		d_vdp = device;
 	}
