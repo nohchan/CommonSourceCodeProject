@@ -197,7 +197,7 @@ void MEMORY::update_bank()
 	uint8_t* erom0 = inserted ? EXTROM2 : EmptyRAM;
 	uint8_t* erom1 = inserted ? EXTROM1 : EmptyRAM;
 
-	uint8_t nibbles = {
+	uint8_t nibbles[4] = {
 		(uint8_t)(portF0 & 0x0f),
 		(uint8_t)((portF0 >> 4) & 0x0f),
 		(uint8_t)(portF1 & 0x0f),
@@ -231,7 +231,7 @@ void MEMORY::update_bank()
 	}
 
 	if(CGSW93 && !(portF0 & 0x0c)) {
-		read_bank = CGROM1;
+		read_bank[3] = CGROM1;
 	}
 
 	// Write bank selection (port F2)
