@@ -61,9 +61,10 @@ private:
 	void set_vsync(bool val);
 	void set_hsync(bool val);
 	void set_disp(bool val);
-	void draw_cg(int xofs, int yofs);
-	void draw_rg(int xofs, int yofs);
-	void draw_alpha();
+	// src/vm/mc6847.h の該当箇所
+	void draw_cg(int xofs, int yofs, int y_start, int y_end);
+	void draw_rg(int xofs, int yofs, int y_start, int y_end);
+	void draw_alpha(int y_start, int y_end);
 	
 public:
 	MC6847(VM_TEMPLATE* parent_vm, EMU* parent_emu) : DEVICE(parent_vm, parent_emu)
