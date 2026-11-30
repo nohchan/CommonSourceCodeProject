@@ -679,34 +679,52 @@ void MEMORY::draw_screen()
 		}
 	}
 #if 1
-	static const uint8_t hex_font[16][5] = {
+	enum { HEX_CNT = 16, HEX_H = 5, REG_CNT = 6, NIB_CNT = 2, FND_CNT = 4 };
+	static const uint8_t hex_font[HEX_CNT][HEX_H] = {
 		{7,5,5,5,7},{2,6,2,2,7},{7,1,7,4,7},{7,1,7,1,7},
 		{5,5,7,1,1},{7,4,7,1,7},{7,4,7,5,7},{7,1,1,1,1},
 		{7,5,7,5,7},{7,5,7,1,7},{7,5,7,5,5},{6,5,6,5,6},
 		{7,4,4,4,7},{6,5,5,5,6},{7,4,7,4,7},{7,4,7,4,4}
 	};
 	scrntype_t white = RGB_COLOR(255, 255, 255);
-	uint8_t info[6] = { portB0, portC1, 0xff, 0xff, 0xff, 0xff };
-	for(int p = 0; p < 4; p++) {
-		for(int i = 0x200; i < 0x1000; i++) {
-			uint8_t v = RAM[p * 0x4000 + i];
-			if(v != 0 && v != 0x20) {
-				info[2] = (uint8_t)p;
-				info[3] = (uint8_t)((i >> 8) & 0xff);
-				info[4] = (uint8_t)(i & 0xff);
-				info[5] = v;
-				break;
-			}
-		}
-		if(info[2] != 0xff) break;
-	}
-	for(int b = 0; b < 6; b++) {
-		uint8_t nib[2] = { (uint8_t)((info[b] >> 4) & 0xf), (uint8_t)(info[b] & 0xf) };
-		for(int n = 0; n < 2; n++) {
+	// 1行目: portB0, portC1, portF0, portF1, portF2, CRTKILL
+	uint8_t reg[REG_CNT] = { portB0, portC1, portF0, portF1, portF2, (uint8_t)CRTKILL };
+	for(int b = 0; b < REG_CNT; b++) {
+		uint8_t nib[NIB_CNT] = { (uint8_t)((reg[b] >> 4) & 0xf), (uint8_t)(reg[b] & 0xf) };
+		for(int n = 0; n < NIB_CNT; n++) {
 			int ox = 10 + b * 40 + n * 14;
-			for(int py = 0; py < 5; py++) {
+			for(int py = 0; py < HEX_H; py++) {
 				scrntype_t* d0 = emu->get_screen_buffer(10 + py * 2);
 				scrntype_t* d1 = emu->get_screen_buffer(11 + py * 2);
+				if(!d0 || !d1) continue;
+				for(int px = 0; px < 3; px++) {
+					if(hex_font[nib[n]][py] & (4 >> px)) {
+						d0[ox + px * 2] = d0[ox + px * 2 + 1] = white;
+						d1[ox + px * 2] = d1[ox + px * 2 + 1] = white;
+					}
+				}
+			}
+		}
+	}
+	// 2行目: ページ3(0xC000)のどこに文字('H'=0x48など)があるか検索して表示
+	uint8_t found[FND_CNT] = { 0xff, 0xff, 0xff, 0xff };
+	for(int i = 0; i < 0x4000; i++) {
+		if(RAM[0xc000 + i] == 0x48) { // 'H' を探す
+			int idx = 0;
+			found[idx++] = (uint8_t)((i >> 8) & 0xff);
+			found[idx++] = (uint8_t)(i & 0xff);
+			found[idx++] = RAM[0xc000 + i + 1];
+			found[idx++] = RAM[0xc000 + i + 2];
+			break;
+		}
+	}
+	for(int b = 0; b < FND_CNT; b++) {
+		uint8_t nib[NIB_CNT] = { (uint8_t)((found[b] >> 4) & 0xf), (uint8_t)(found[b] & 0xf) };
+		for(int n = 0; n < NIB_CNT; n++) {
+			int ox = 10 + b * 40 + n * 14;
+			for(int py = 0; py < HEX_H; py++) {
+				scrntype_t* d0 = emu->get_screen_buffer(30 + py * 2);
+				scrntype_t* d1 = emu->get_screen_buffer(31 + py * 2);
 				if(!d0 || !d1) continue;
 				for(int px = 0; px < 3; px++) {
 					if(hex_font[nib[n]][py] & (4 >> px)) {
