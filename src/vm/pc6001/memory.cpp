@@ -710,9 +710,10 @@ void MEMORY::draw_screen()
 		}
 	}
 
-	// 2行目: 0x0F60〜0x0F6F のメモリ内容を16進表示
+	// 2行目: 左8バイト = CGROM60mの'H'フォント, 右8バイト = VRAM+0x400の文字データ
+	uint8_t* vbase_dbg = RAM + vram_head_mk2[page];
 	for(int b = 0; b < 16; b++) {
-		uint8_t mem = read_data8(0x0f60 + b);
+		uint8_t mem = (b < 8) ? CGROM1[0x2000 + 0x48 * 16 + b] : vbase_dbg[0x400 + (b - 8)];
 		uint8_t nib[2] = { (uint8_t)((mem >> 4) & 0xf), (uint8_t)(mem & 0xf) };
 		for(int n = 0; n < 2; n++) {
 			int ox = 10 + b * 36 + n * 14;
