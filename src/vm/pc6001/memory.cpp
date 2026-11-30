@@ -707,9 +707,9 @@ void MEMORY::draw_screen()
 		}
 	}
 
-	// 2行目: 0x0E90〜0x0E9F のメモリ内容を16進表示
+	// 2行目: 0x0EA0〜0x0EAF のメモリ内容を16進表示
 	for(int b = 0; b < 16; b++) {
-		uint8_t mem = read_data8(0x0e90 + b);
+		uint8_t mem = read_data8(0x0ea0 + b);
 		uint8_t nib[2] = { (uint8_t)((mem >> 4) & 0xf), (uint8_t)(mem & 0xf) };
 		for(int n = 0; n < 2; n++) {
 			int ox = 10 + b * 36 + n * 14;
