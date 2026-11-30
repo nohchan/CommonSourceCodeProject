@@ -492,14 +492,13 @@ void MEMORY::draw_screen()
 {
 #ifndef _PC6001
 	static const uint16_t vram_head_n60[] = { 0xc000, 0xe000, 0x8000, 0xa000 };
-	static const uint16_t vram_head_mk2[] = { 0x8000, 0xc000, 0x0000, 0x4000 };
+	static const uint16_t vram_head_mk2[] = { 0x0000, 0x4000, 0x8000, 0xc000 };
 
-//	bool n60_mode = (portC1 & 0x02) ? true : false;
 	bool n60_mode = !(portC1 & 0x02);               // bit1が0のときN60モード、1のときN60mモード
 	bool gfx_mode = (portC1 & 0x04) ? true : false;
 	bool w80_mode = (portC1 & 0x01) ? false : true;
-//	int page = (portB0 >> 1) & 3;
-	// VDG6::SetAttrAddr 準拠: bit2を反転してページ番号(0..3)を作る
+	// VDG6::SetAttrAddr 準拠: bit2を反転して AddrOff (0..3) を作る
+	// 0:0x0000, 1:0x2000, 2:0x4000, 3:0x6000 -> N60mでは <<1 なので 0x0000, 0x4000, 0x8000, 0xC000
 	int page = (((~portB0 & 0x04) | (portB0 & 0x02)) >> 1) & 3;
 
 #if defined(_PC6001MK2SR) || defined(_PC6601SR)
