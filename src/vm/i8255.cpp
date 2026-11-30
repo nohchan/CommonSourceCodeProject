@@ -103,6 +103,24 @@ void I8255::write_io8(uint32_t addr, uint32_t data)
 			} else {
 				val &= ~(1 << bit);
 			}
+			// Mode 1 / Mode 2 の INTE (WIE/RIE) 操作に伴う INTR_A の更新
+			if(port[0].mode == 2) {
+				bool wie_and_obf = ((val & BIT_ACK_A) != 0) && ((val & BIT_OBF_A) != 0);
+				bool rie_and_ibf = ((val & BIT_STB_A) != 0) && ((val & BIT_IBF_A) != 0);
+				if(wie_and_obf || rie_and_ibf) {
+					val |= BIT_INTR_A;
+				} else {
+					val &= ~BIT_INTR_A;
+				}
+			} else if(port[0].mode == 1) {
+				if(port[0].rmask == 0xff) {
+					if((val & BIT_STB_A) && (val & BIT_IBF_A)) val |= BIT_INTR_A;
+					else val &= ~BIT_INTR_A;
+				} else {
+					if((val & BIT_ACK_A) && (val & BIT_OBF_A)) val |= BIT_INTR_A;
+					else val &= ~BIT_INTR_A;
+				}
+			}
 			write_io8(2, val);
 		}
 		break;
