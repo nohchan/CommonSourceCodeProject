@@ -602,7 +602,7 @@ void MEMORY::draw_screen()
 			// N60m Text Mode (40x20 or 80x20, 8x16 font -> 640x320/400)
 			int cols = w80_mode ? 80 : 40;
 			int char_w = w80_mode ? 1 : 2;
-			int ch_offset = w80_mode ? 0x800 : 0x400;
+			int ch_offset = 0x800; // 40桁・80桁ともに文字VRAMは +0x800 から！
 			const uint8_t* font = CGROM1 + 0x2000;
 
 			for(int y = 0; y < SCREEN_HEIGHT; y++) {
@@ -679,7 +679,7 @@ void MEMORY::draw_screen()
 			}
 		}
 	}
-
+#if 0
 	// --- ここから画面左上への簡易16進ダンプ表示 ---
 	static const uint8_t hex_font[16][5] = {
 		{7,5,5,5,7},{2,6,2,2,7},{7,1,7,4,7},{7,1,7,1,7},
@@ -731,6 +731,7 @@ void MEMORY::draw_screen()
 		}
 	}
 	// --- ここまで ---
+#endif
 
 #endif
 }
