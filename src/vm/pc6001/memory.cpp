@@ -614,11 +614,10 @@ void MEMORY::draw_screen()
 				for(int col = 0; col < cols; col++) {
 					uint8_t attr = vbase[row * cols + col];
 					uint8_t ch   = vbase[ch_offset + row * cols + col];
-					// N60m テキストアトリビュート: bit0-3=前景色(0..15), bit4-7=背景色(0..15)
-					// ただし前景色が0(黒)で背景色も0(黒)の場合はデフォルト文字色(15:白 または 14:シアン)にする
 					uint8_t fg_idx = attr & 0x0f;
 					uint8_t bg_idx = (attr >> 4) & 0x0f;
-					if(fg_idx == 0 && bg_idx == 0) {
+					// カラーコード0と8はどちらも黒なので、文字色と背景色が同色(黒)になる場合は白(15)で描画する
+					if((fg_idx == 0 || fg_idx == 8) && (bg_idx == 0 || bg_idx == 8)) {
 						fg_idx = 15;
 					}
 					scrntype_t fg = palette_pc[fg_idx];
