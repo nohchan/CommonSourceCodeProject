@@ -114,9 +114,11 @@ void SUB::reset()
 	cmt_data = 0;
 	prev_key_code = 0;
 
-	// 8255 PIO 初期化 (Mode 2) と /ACK=1, /STB=1, CRTKILL解除
+	// 8255 PIO 初期化 (Mode 2) と /ACK=1, /STB=1, RIE=1, WIE=1, CRTKILL解除
 	if(d_pio) {
-		d_pio->write_io8(3, 0xc6); // Mode 2 設定
+		d_pio->write_io8(3, 0xc6); // Mode 2 設定 (OBF=1)
+		d_pio->write_io8(3, 0x09); // bit 4 (RIE / INTE2) = 1
+		d_pio->write_io8(3, 0x0d); // bit 6 (WIE / INTE1) = 1
 		d_pio->write_signal(SIG_I8255_PORT_C, 0x52, 0xff); // /ACK(0x40) | /STB(0x10) | CRTKILL解除(0x02)
 	}
 	// PC6001V の EID_INTCHK (300us周期) を開始
@@ -301,11 +303,6 @@ void SUB::event_callback(int event_id, int err)
 			cmt_event_id = -1;
 		}
 	} else if(event_id == EVENT_SUB_STEP) {
-		// I8255::reset() で Mode 2 が消されていた場合に再設定する
-		if(d_pio && (d_pio->read_io8(0x93) & 0x80) == 0) {
-			d_pio->write_io8(3, 0xc6);
-			d_pio->write_signal(SIG_I8255_PORT_C, 0x52, 0xff);
-		}
 		// IBF (bit 5 = 0x20) が立っている間は、Z80がまだ前のデータをIN A,(0x90)で読んでいないので待つ
 		bool ibf = ((d_pio->read_signal(SIG_I8255_PORT_C) & 0x20) != 0);
 		if(ibf) {
