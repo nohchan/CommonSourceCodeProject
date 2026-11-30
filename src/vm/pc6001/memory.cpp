@@ -678,47 +678,35 @@ void MEMORY::draw_screen()
 			}
 		}
 	}
-#if 0
-	// --- ここから画面左上への簡易16進ダンプ表示 ---
+#if 1
 	static const uint8_t hex_font[16][5] = {
 		{7,5,5,5,7},{2,6,2,2,7},{7,1,7,4,7},{7,1,7,1,7},
 		{5,5,7,1,1},{7,4,7,1,7},{7,4,7,5,7},{7,1,1,1,1},
 		{7,5,7,5,7},{7,5,7,1,7},{7,5,7,5,5},{6,5,6,5,6},
 		{7,4,4,4,7},{6,5,5,5,6},{7,4,7,4,7},{7,4,7,4,4}
 	};
-	uint32_t pc = d_cpu->get_pc();
-	uint8_t vals[7] = {
-		(uint8_t)((pc >> 12) & 0xf), (uint8_t)((pc >> 8) & 0xf),
-		(uint8_t)((pc >> 4) & 0xf),  (uint8_t)(pc & 0xf),
-		(uint8_t)((portF0 >> 4) & 0xf), (uint8_t)(portF0 & 0xf),
-		(uint8_t)(portC1 & 0xf)
-	};
 	scrntype_t white = RGB_COLOR(255, 255, 255);
-	for(int i = 0; i < 7; i++) {
-		int ox = 10 + i * 16 + (i >= 4 ? 16 : 0);
-		for(int py = 0; py < 5; py++) {
-			scrntype_t* d0 = emu->get_screen_buffer(10 + py * 2);
-			scrntype_t* d1 = emu->get_screen_buffer(11 + py * 2);
-			if(!d0 || !d1) continue;
-			for(int px = 0; px < 3; px++) {
-				if(hex_font[vals[i]][py] & (4 >> px)) {
-					d0[ox + px * 2] = d0[ox + px * 2 + 1] = white;
-					d1[ox + px * 2] = d1[ox + px * 2 + 1] = white;
-				}
+	uint8_t info[6] = { portB0, portC1, 0xff, 0xff, 0xff, 0xff };
+	for(int p = 0; p < 4; p++) {
+		for(int i = 0x200; i < 0x1000; i++) {
+			uint8_t v = RAM[p * 0x4000 + i];
+			if(v != 0 && v != 0x20) {
+				info[2] = (uint8_t)p;
+				info[3] = (uint8_t)((i >> 8) & 0xff);
+				info[4] = (uint8_t)(i & 0xff);
+				info[5] = v;
+				break;
 			}
 		}
+		if(info[2] != 0xff) break;
 	}
-
-	// 2行目: 左8バイト = CGROM60mの'H'フォント, 右8バイト = VRAM+0x400の文字データ
-	uint8_t* vbase_dbg = RAM + vram_head_mk2[page];
-	for(int b = 0; b < 16; b++) {
-		uint8_t mem = (b < 8) ? CGROM1[0x2000 + 0x48 * 16 + b] : vbase_dbg[0x400 + (b - 8)];
-		uint8_t nib[2] = { (uint8_t)((mem >> 4) & 0xf), (uint8_t)(mem & 0xf) };
+	for(int b = 0; b < 6; b++) {
+		uint8_t nib[2] = { (uint8_t)((info[b] >> 4) & 0xf), (uint8_t)(info[b] & 0xf) };
 		for(int n = 0; n < 2; n++) {
-			int ox = 10 + b * 36 + n * 14;
+			int ox = 10 + b * 40 + n * 14;
 			for(int py = 0; py < 5; py++) {
-				scrntype_t* d0 = emu->get_screen_buffer(30 + py * 2);
-				scrntype_t* d1 = emu->get_screen_buffer(31 + py * 2);
+				scrntype_t* d0 = emu->get_screen_buffer(10 + py * 2);
+				scrntype_t* d1 = emu->get_screen_buffer(11 + py * 2);
 				if(!d0 || !d1) continue;
 				for(int px = 0; px < 3; px++) {
 					if(hex_font[nib[n]][py] & (4 >> px)) {
@@ -729,7 +717,6 @@ void MEMORY::draw_screen()
 			}
 		}
 	}
-	// --- ここまで ---
 #endif
 
 #endif
