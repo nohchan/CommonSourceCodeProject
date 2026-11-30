@@ -602,6 +602,7 @@ void MEMORY::draw_screen()
 			// N60m Text Mode (40x20 or 80x20, 8x16 font -> 640x320/400)
 			int cols = w80_mode ? 80 : 40;
 			int char_w = w80_mode ? 1 : 2;
+			int ch_offset = w80_mode ? 0x800 : 0x400;
 			const uint8_t* font = CGROM1 + 0x2000;
 
 			for(int y = 0; y < SCREEN_HEIGHT; y++) {
@@ -612,13 +613,16 @@ void MEMORY::draw_screen()
 			for(int row = 0; row < 20; row++) {
 				for(int col = 0; col < cols; col++) {
 					uint8_t attr = vbase[row * cols + col];
-//					uint8_t ch   = vbase[0x800 + row * cols + col];
-					uint8_t ch   = vbase[0x400 + row * cols + col]; // ← 0x800 を 0x400 に修正！
-					uint8_t fg_idx = (attr & 0x07) ? ((attr & 0x07) + 8) : 15;
-					uint8_t bg_idx = ((attr >> 4) & 0x07) ? (((attr >> 4) & 0x07) + 8) : 0;
+					uint8_t ch   = vbase[ch_offset + row * cols + col];
+					// N60m テキストアトリビュート: bit0-3=前景色(0..15), bit4-7=背景色(0..15)
+					// ただし前景色が0(黒)で背景色も0(黒)の場合はデフォルト文字色(15:白 または 14:シアン)にする
+					uint8_t fg_idx = attr & 0x0f;
+					uint8_t bg_idx = (attr >> 4) & 0x0f;
+					if(fg_idx == 0 && bg_idx == 0) {
+						fg_idx = 15;
+					}
 					scrntype_t fg = palette_pc[fg_idx];
 					scrntype_t bg = palette_pc[bg_idx];
-					if(attr & 0x08) { scrntype_t tmp = fg; fg = bg; bg = tmp; }
 
 					for(int py = 0; py < 16; py++) {
 						uint8_t pat = font[ch * 16 + py];
