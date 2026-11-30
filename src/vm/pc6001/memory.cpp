@@ -706,15 +706,15 @@ void MEMORY::draw_screen()
 			}
 		}
 	}
-	// 2行目: ページ3(0xC000)のどこに文字('H'=0x48など)があるか検索して表示
+	// 2行目: 全64KB RAMのどこかに "How" (48 6F 77) が書かれているか検索
 	uint8_t found[FND_CNT] = { 0xff, 0xff, 0xff, 0xff };
-	for(int i = 0; i < 0x4000; i++) {
-		if(RAM[0xc000 + i] == 0x48) { // 'H' を探す
+	for(int i = 0; i < 0xfffd; i++) {
+		if(RAM[i] == 0x48 && RAM[i + 1] == 0x6f && RAM[i + 2] == 0x77) {
 			int idx = 0;
 			found[idx++] = (uint8_t)((i >> 8) & 0xff);
 			found[idx++] = (uint8_t)(i & 0xff);
-			found[idx++] = RAM[0xc000 + i + 1];
-			found[idx++] = RAM[0xc000 + i + 2];
+			found[idx++] = RAM[i + 3];
+			found[idx++] = RAM[i + 4];
 			break;
 		}
 	}
