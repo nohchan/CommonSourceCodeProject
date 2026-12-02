@@ -735,10 +735,10 @@ void MEMORY::draw_screen()
 			}
 		}
 	}
-// 3行目: RAM[0xE1F0..0xE1F7] (8バイト) + BASICROM[0x6207..0x620E] (8バイト) = 計16バイト
+// 3行目: BASICROM[0x620F..0x6216] (8バイト) + BASICROM[0x34CE..0x34D5] (8バイト) = 計16バイト
 	enum { DUMP_CNT = 16 };
 	for(int b = 0; b < DUMP_CNT; b++) {
-		uint8_t val = (b < 8) ? RAM[0xe1f0 + b] : BASICROM[0x6207 + (b - 8)];
+		uint8_t val = (b < 8) ? BASICROM[0x620f + b] : BASICROM[0x34ce + (b - 8)];
 		uint8_t nib[NIB_CNT] = { (uint8_t)((val >> 4) & 0xf), (uint8_t)(val & 0xf) };
 		for(int n = 0; n < NIB_CNT; n++) {
 			int ox = 4 + b * 38 + n * 12;
