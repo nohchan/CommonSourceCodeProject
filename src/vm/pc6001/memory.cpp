@@ -735,21 +735,34 @@ void MEMORY::draw_screen()
 			}
 		}
 	}
-// 3行目: BASICROM[0x620F..0x6216] (8バイト) + BASICROM[0x34CE..0x34D5] (8バイト) = 計16バイト
-	enum { DUMP_CNT = 16 };
-	for(int b = 0; b < DUMP_CNT; b++) {
-		uint8_t val = (b < 8) ? BASICROM[0x620f + b] : BASICROM[0x34ce + (b - 8)];
-		uint8_t nib[NIB_CNT] = { (uint8_t)((val >> 4) & 0xf), (uint8_t)(val & 0xf) };
-		for(int n = 0; n < NIB_CNT; n++) {
-			int ox = 4 + b * 38 + n * 12;
-			for(int py = 0; py < HEX_H; py++) {
-				scrntype_t* d0 = emu->get_screen_buffer(50 + py * 2);
-				scrntype_t* d1 = emu->get_screen_buffer(51 + py * 2);
-				if(!d0 || !d1) continue;
-				for(int px = 0; px < 3; px++) {
-					if(hex_font[nib[n]][py] & (4 >> px)) {
-						d0[ox + px * 2] = d0[ox + px * 2 + 1] = white;
-						d1[ox + px * 2] = d1[ox + px * 2 + 1] = white;
+// 3行目〜20行目: 18行 × 16バイト = 計288バイト一括ダンプ
+	//  0〜 7行目 (y= 50..190): BASICROM[0x61F0..0x626F] (0xE1FA周辺の初期化ルーチン)
+	//  8〜13行目 (y=210..310): BASICROM[0x34C0..0x351F] (CALL 0x34CEの飛び先周辺)
+	// 14〜17行目 (y=330..390): RAM[0xFA40..0xFA7F]      (ワークエリア書き込み結果)
+	enum { DUMP_COLS = 16, DUMP_ROWS = 18 };
+	for(int r = 0; r < DUMP_ROWS; r++) {
+		int sy_base = 50 + r * 20;
+		for(int b = 0; b < DUMP_COLS; b++) {
+			uint8_t val = 0;
+			if(r < 8) {
+				val = BASICROM[0x61f0 + r * 16 + b];
+			} else if(r < 14) {
+				val = BASICROM[0x34c0 + (r - 8) * 16 + b];
+			} else {
+				val = RAM[0xfa40 + (r - 14) * 16 + b];
+			}
+			uint8_t nib[NIB_CNT] = { (uint8_t)((val >> 4) & 0xf), (uint8_t)(val & 0xf) };
+			for(int n = 0; n < NIB_CNT; n++) {
+				int ox = 4 + b * 38 + n * 12;
+				for(int py = 0; py < HEX_H; py++) {
+					scrntype_t* d0 = emu->get_screen_buffer(sy_base + py * 2);
+					scrntype_t* d1 = emu->get_screen_buffer(sy_base + py * 2 + 1);
+					if(!d0 || !d1) continue;
+					for(int px = 0; px < 3; px++) {
+						if(hex_font[nib[n]][py] & (4 >> px)) {
+							d0[ox + px * 2] = d0[ox + px * 2 + 1] = white;
+							d1[ox + px * 2] = d1[ox + px * 2 + 1] = white;
+						}
 					}
 				}
 			}
