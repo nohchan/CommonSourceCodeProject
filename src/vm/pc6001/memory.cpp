@@ -735,13 +735,12 @@ void MEMORY::draw_screen()
 			}
 		}
 	}
-	// 3行目: 0xE1F0〜0xE1FF の16バイトダンプ (read_data8 経由で現在のマップ状態を反映)
+// 3行目: RAM 0x0000〜0x0007 (8バイト) + BASICROM[0x61F8..0x61FF] (8バイト) = 計16バイト
 	enum { DUMP_CNT = 16 };
 	for(int b = 0; b < DUMP_CNT; b++) {
-		uint8_t val = (uint8_t)read_data8(0xe1f0 + b);
+		uint8_t val = (b < 8) ? RAM[b] : BASICROM[0x61f8 + (b - 8)];
 		uint8_t nib[NIB_CNT] = { (uint8_t)((val >> 4) & 0xf), (uint8_t)(val & 0xf) };
 		for(int n = 0; n < NIB_CNT; n++) {
-			// 画面幅(640px)に収まるよう間隔を詰めて配置 (16バイト * 2ニブル = 32桁)
 			int ox = 4 + b * 38 + n * 12;
 			for(int py = 0; py < HEX_H; py++) {
 				scrntype_t* d0 = emu->get_screen_buffer(50 + py * 2);
