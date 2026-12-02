@@ -735,21 +735,21 @@ void MEMORY::draw_screen()
 			}
 		}
 	}
-// 3行目〜20行目: 18行 × 16バイト = 計288バイト一括ダンプ
-	//  0〜 7行目 (y= 50..190): BASICROM[0x61F0..0x626F] (0xE1FA周辺の初期化ルーチン)
-	//  8〜13行目 (y=210..310): BASICROM[0x34C0..0x351F] (CALL 0x34CEの飛び先周辺)
-	// 14〜17行目 (y=330..390): RAM[0xFA40..0xFA7F]      (ワークエリア書き込み結果)
-	enum { DUMP_COLS = 16, DUMP_ROWS = 18 };
+// 3行目〜15行目: 13行 × 16バイト = 計208バイト一括ダンプ
+	//  0〜 5行目 (y= 50..150): BASICROM[0x30C0..0x311F] (0x30CF 文字列出力周辺)
+	//  6〜 9行目 (y=170..230): BASICROM[0x3A90..0x3ACF] (0x3AA1 周辺)
+	// 10〜12行目 (y=250..290): BASICROM[0x3510..0x353F] (0x34F9 / 0x3519 周辺)
+	enum { DUMP_COLS = 16, DUMP_ROWS = 13 };
 	for(int r = 0; r < DUMP_ROWS; r++) {
 		int sy_base = 50 + r * 20;
 		for(int b = 0; b < DUMP_COLS; b++) {
 			uint8_t val = 0;
-			if(r < 8) {
-				val = BASICROM[0x61f0 + r * 16 + b];
-			} else if(r < 14) {
-				val = BASICROM[0x34c0 + (r - 8) * 16 + b];
+			if(r < 6) {
+				val = BASICROM[0x30c0 + r * 16 + b];
+			} else if(r < 10) {
+				val = BASICROM[0x3a90 + (r - 6) * 16 + b];
 			} else {
-				val = RAM[0xfa40 + (r - 14) * 16 + b];
+				val = BASICROM[0x3510 + (r - 10) * 16 + b];
 			}
 			uint8_t nib[NIB_CNT] = { (uint8_t)((val >> 4) & 0xf), (uint8_t)(val & 0xf) };
 			for(int n = 0; n < NIB_CNT; n++) {
