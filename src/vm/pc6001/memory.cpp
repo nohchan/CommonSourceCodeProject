@@ -396,6 +396,11 @@ uint32_t MEMORY::read_io8(uint32_t addr)
 	if(port >= 0x60 && port <= 0x6f) return port60[port & 0x0f];
 
 	switch(port) {
+#if defined(_PC6001MK2)
+	case 0x92:
+		// 仮のモード2ハンドシェイク応答（INT / IBF / OBF）で起動待ちループを検証
+		return 0xa8;
+#endif
 	case 0xb0: return portB0;
 	case 0xc0: return portC0;
 	case 0xc1: return portC1;
@@ -678,7 +683,7 @@ void MEMORY::draw_screen()
 			}
 		}
 	}
-#if 1
+#if 0
 	enum { HEX_CNT = 16, HEX_H = 5, REG_CNT = 6, NIB_CNT = 2, FND_CNT = 4 };
 	static const uint8_t hex_font[HEX_CNT][HEX_H] = {
 		{7,5,5,5,7},{2,6,2,2,7},{7,1,7,4,7},{7,1,7,1,7},
@@ -765,8 +770,59 @@ void MEMORY::draw_screen()
 			}
 		}
 	}
-#endif
-
+#else
+	static int dbg_count = 0;
+	static uint8_t prev_sig[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
+	uint8_t io92 = (uint8_t)read_io8(0x92);
+	uint8_t cur_sig[6] = { portB0, portC1, portF0, portF1, portF2, io92 };
+	bool changed = false;
+	for(int i = 0; i < 6; i++) {
+		if(cur_sig[i] != prev_sig[i]) {
+			changed = true;
+			prev_sig[i] = cur_sig[i];
+		}
+	}
+	if(dbg_count < 15 && (dbg_count == 0 || changed)) {
+		dbg_count++;
+		uint8_t found[4] = { 0xff, 0xff, 0xff, 0xff };
+		for(int i = 0; i < 0xfffd; i++) {
+			if(RAM[i] == 0x48 && RAM[i + 1] == 0x6f && RAM[i + 2] == 0x77) {
+				found[0] = (uint8_t)((i >> 8) & 0xff);
+				found[1] = (uint8_t)(i & 0xff);
+				found[2] = RAM[i + 3];
+				found[3] = RAM[i + 4];
+				break;
+			}
+		}
+		char buf[2048];
+		int pos = snprintf(buf, sizeof(buf),
+			"SNAP #%d\n"
+			"REGS B0=%02X C1=%02X F0=%02X F1=%02X F2=%02X IO92=%02X\n"
+			"HOW  %02X %02X %02X %02X\n",
+			dbg_count,
+			portB0, portC1, portF0, portF1, portF2, io92,
+			found[0], found[1], found[2], found[3]
+		);
+		for(int r = 0; r < 13 && pos < (int)sizeof(buf) - 80; r++) {
+			uint16_t addr = (r < 10) ? (uint16_t)(0x1380 + r * 16) : (uint16_t)(0x0e70 + (r - 10) * 16);
+			pos += snprintf(buf + pos, sizeof(buf) - pos, "%04X:", addr);
+			for(int b = 0; b < 16 && pos < (int)sizeof(buf) - 10; b++) {
+				uint8_t val = (r < 10) ? BASICROM[0x1380 + r * 16 + b] : BASICROM[0x0e70 + (r - 10) * 16 + b];
+				pos += snprintf(buf + pos, sizeof(buf) - pos, " %02X", val);
+			}
+			pos += snprintf(buf + pos, sizeof(buf) - pos, "\n");
+		}
+		FILEIO* dfio = new FILEIO();
+		uint32_t mode = (dbg_count == 1) ? FILEIO_WRITE_BINARY : FILEIO_READ_WRITE_NEW_BINARY;
+		if(dfio->Fopen(create_local_path(_T("mk2_debug.txt")), mode)) {
+			if(dbg_count > 1) {
+				dfio->Fseek(0, FILEIO_SEEK_END);
+			}
+			dfio->Fwrite(buf, strlen(buf), 1);
+			dfio->Fclose();
+		}
+		delete dfio;
+	}
 #endif
 }
 
