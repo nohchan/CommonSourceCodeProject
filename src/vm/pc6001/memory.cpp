@@ -687,9 +687,9 @@ void MEMORY::draw_screen()
 		{7,4,4,4,7},{6,5,5,5,6},{7,4,7,4,7},{7,4,7,4,4}
 	};
 	scrntype_t white = RGB_COLOR(255, 255, 255);
-	// 1行目: portB0, portC1, portF0, portF1, portF2, CRTKILL
-	uint8_t reg[REG_CNT] = { portB0, portC1, portF0, portF1, portF2, (uint8_t)CRTKILL };
-	for(int b = 0; b < REG_CNT; b++) {
+// 1行目: portB0, portC1, portF0, portF1, portF2, read_io8(0x92)
+	uint8_t reg[REG_CNT] = { portB0, portC1, portF0, portF1, portF2, (uint8_t)read_io8(0x92) };
+		for(int b = 0; b < REG_CNT; b++) {
 		uint8_t nib[NIB_CNT] = { (uint8_t)((reg[b] >> 4) & 0xf), (uint8_t)(reg[b] & 0xf) };
 		for(int n = 0; n < NIB_CNT; n++) {
 			int ox = 10 + b * 40 + n * 14;
