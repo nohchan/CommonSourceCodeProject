@@ -736,20 +736,17 @@ void MEMORY::draw_screen()
 		}
 	}
 // 3行目〜15行目: 13行 × 16バイト = 計208バイト一括ダンプ
-	//  0〜 3行目 (y= 50..110): BASICROM[0x0F80..0x0FBF] (0x0F86 周辺)
-	//  4〜 7行目 (y=130..190): BASICROM[0x1180..0x11BF] (0x1181 周辺)
-	//  8〜12行目 (y=210..290): RAM[0xFE50..0xFE9F]      (FEワーク領域の現在値)
+	//  0〜 9行目 (y= 50..230): BASICROM[0x1380..0x141F] (0x138A / 0x13ED / 0x140C 周辺)
+	// 10〜12行目 (y=250..290): BASICROM[0x0E70..0x0E9F] (0x0E7E 周辺)
 	enum { DUMP_COLS = 16, DUMP_ROWS = 13 };
 	for(int r = 0; r < DUMP_ROWS; r++) {
 		int sy_base = 50 + r * 20;
 		for(int b = 0; b < DUMP_COLS; b++) {
 			uint8_t val = 0;
-			if(r < 4) {
-				val = BASICROM[0x0f80 + r * 16 + b];
-			} else if(r < 8) {
-				val = BASICROM[0x1180 + (r - 4) * 16 + b];
+			if(r < 10) {
+				val = BASICROM[0x1380 + r * 16 + b];
 			} else {
-				val = RAM[0xfe50 + (r - 8) * 16 + b];
+				val = BASICROM[0x0e70 + (r - 10) * 16 + b];
 			}
 			uint8_t nib[NIB_CNT] = { (uint8_t)((val >> 4) & 0xf), (uint8_t)(val & 0xf) };
 			for(int n = 0; n < NIB_CNT; n++) {
