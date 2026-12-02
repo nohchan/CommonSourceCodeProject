@@ -823,8 +823,9 @@ void MEMORY::draw_screen()
 		}
 		delete dfio;
 	}
-#endif
+	#endif
 }
+#endif
 
 #define STATE_VERSION	2
 
