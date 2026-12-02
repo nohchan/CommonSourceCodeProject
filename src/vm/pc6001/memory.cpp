@@ -814,12 +814,12 @@ void MEMORY::draw_screen()
 		}
 		FILEIO* dfio = new FILEIO();
 		uint32_t mode = (dbg_count == 1) ? FILEIO_WRITE_BINARY : FILEIO_READ_WRITE_NEW_BINARY;
-		if(dfio->Fopen(create_local_path(_T("mk2_debug.txt")), mode)) {
-			if(dbg_count > 1) {
-				dfio->Fseek(0, FILEIO_SEEK_END);
-			}
-			dfio->Fwrite(buf, strlen(buf), 1);
-			dfio->Fclose();
+		if(dfio->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/mk2_debug.txt"), mode)) {
+    		if(dbg_count > 1) {
+        		dfio->Fseek(0, FILEIO_SEEK_END);
+    		}
+    		dfio->Fwrite(buf, strlen(buf), 1);
+    		dfio->Fclose();
 		}
 		delete dfio;
 	}
