@@ -196,6 +196,10 @@ uint32_t TIMER::get_intr_ack()
 	if(NewIRQ & 0x01) {		// Sub-CPU
 		IRQ = NewIRQ = 0;
 #ifndef _PC6001
+		uint32_t sub_vec = d_sub->get_intr_ack();
+		if(sub_vec != 0xff) {
+			return sub_vec;
+		}
 		if(portF3 & 0x08) {
 			return portF4;
 		}

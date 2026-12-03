@@ -362,6 +362,7 @@ void SUB::event_callback(int event_id, int err)
 			else if(cpu_status == SS_KEY2) vec = IVEC_KEY2;
 			else if(cpu_status == SS_KEY3) vec = IVEC_KEY3;
 
+			sub_intr_vec = vec; // ← この1行を追加！
 			write_pio_ext(vec);
 			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
 			sub_step = STEP_DATA;
