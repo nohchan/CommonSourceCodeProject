@@ -660,89 +660,98 @@ void MEMORY::draw_screen()
 			}
 		}
 	} else {
-		// N60m (mk2) Mode
-		// B0=0x04 (bit7=0) のモード選択画面は 0x0000 ページ、
-		// B0=0xF0..0xF6 (bit7=1) の N60m BASIC 画面は 0x8000 ページ（B0のbit1で 0x8000 / 0xC000 切替、ただしB0=F4/F6は0x8000）
-		uint16_t mk2_base = (portB0 & 0x80) ? ((portB0 & 0x02) ? 0xc000 : 0x8000) : vram_head_mk2[page];
-		uint8_t* vbase = RAM + mk2_base;
-		if(!gfx_mode) {
-			// N60m Text Mode (40x20 or 80x20/25, 8x16 font)
-			int cols = w80_mode ? 80 : 40;
-			int rows = row25_mode ? 25 : 20;
-			int char_w = w80_mode ? 1 : 2;
-			int y_offset = row25_mode ? 0 : 40; // 25行時は画面上端(0)から、20行時は中央寄せ(+40)
-			const uint8_t* font = CGROM1 + 0x2000;
+		// N60m (mk2) Mode — PC6001V (VDG62 / PCZ80_07) 100%準拠
+		bool char_mode  = (portC1 & 0x04) ? true : false; // bit 2: 1=テキスト, 0=グラフィック
+		bool graph_mode = (portC1 & 0x08) ? true : false; // bit 3: 1=160x200(15色), 0=320x200(4色)
+		uint8_t css1 =  portC0       & 1;
+		uint8_t css2 = (portC0 >> 1) & 1;
+		uint8_t css3 = (portC0 >> 2) & 1;
 
-			uint16_t txt_ofs  = (portB0 & 0x80) ? ((portB0 & 0x02) ? 0x400 : 0x200) : 0x400;
-			uint16_t attr_ofs = (portB0 & 0x80) ? ((portB0 & 0x02) ? 0x000 : (txt_ofs + (w80_mode ? 0x800 : 0x400))) : 0x000;
+		// VDG62 アドレス計算: AddrOff = ((~portB0 & 4) | (portB0 & 2)) << 12
+		// N60m ATTR先頭 = AddrOff << 1 (B0=0x04->0x0000, B0=0xF0/F4->0x8000, B0=0xF2/F6->0xC000)
+		uint16_t addr_off  = (((~portB0 & 0x04) | (portB0 & 0x02)) << 12);
+		uint16_t attr_base = (addr_off << 1) & 0xffff;
+
+		static const uint8_t col_cg2[2][16] = {
+			{  0,  4,  1,  5,  2,  6,  3,  7,  8, 12,  9, 13, 10, 14, 11, 15 },
+			{ 10, 11, 12,  9, 15, 14, 13,  1, 10, 11, 12,  9, 15, 14, 13,  1 }
+		};
+
+		if(char_mode) {
+			// N60m キャラクタモード: 常に 40桁 x 20行、フォント 8x10ドット (画面上は 640x400 に2倍拡大)
+			const uint8_t* font = CGROM1 + 0x2000;
+			uint16_t txt_base = (attr_base + ((portC1 & 0x01) ? 0x0200 : 0x0400)) & 0xffff;
+			// portC1 bit0=1 (0x8200) のときはアトリビュートが後ろ(+0x400)に配置される
+			uint16_t atr_base = (portC1 & 0x01) ? ((txt_base + 0x0400) & 0xffff) : attr_base;
 
 			for(int y = 0; y < SCREEN_HEIGHT; y++) {
 				scrntype_t* dest = emu->get_screen_buffer(y);
 				if(dest) memset(dest, 0, SCREEN_WIDTH * sizeof(scrntype_t));
 			}
 
-			for(int row = 0; row < rows; row++) {
-				for(int col = 0; col < cols; col++) {
-					uint8_t ch   = vbase[txt_ofs  + row * cols + col];
-					uint8_t attr = vbase[attr_ofs + row * cols + col];
+			for(int row = 0; row < 20; row++) {
+				for(int col = 0; col < 40; col++) {
+					uint8_t ch   = RAM[(txt_base + row * 40 + col) & 0xffff];
+					uint8_t attr = RAM[(atr_base + row * 40 + col) & 0xffff];
 					uint8_t fg_idx = attr & 0x0f;
-					uint8_t bg_idx = (attr >> 4) & 0x0f;
-					// カラーコード0と8はどちらも黒なので、文字色と背景色が同色(黒)になる場合は白(15)で描画する
+					uint8_t bg_idx = ((attr >> 4) & 0x07) | (css2 << 3);
 					if((fg_idx == 0 || fg_idx == 8) && (bg_idx == 0 || bg_idx == 8)) {
 						fg_idx = 15;
 					}
 					scrntype_t fg = palette_pc[fg_idx];
 					scrntype_t bg = palette_pc[bg_idx];
 
-					for(int py = 0; py < 16; py++) {
-						uint8_t pat = font[ch * 16 + py];
-						int sy = y_offset + row * 16 + py;
-						scrntype_t* dest = emu->get_screen_buffer(sy);
-						if(!dest) continue;
+					uint16_t fofs = (ch + ((attr & 0x80) ? 256 : 0)) * 16;
+					for(int py = 0; py < 10; py++) {
+						uint8_t pat = font[fofs + py];
+						int sy = (row * 10 + py) * 2;
+						scrntype_t* d0 = emu->get_screen_buffer(sy);
+						scrntype_t* d1 = emu->get_screen_buffer(sy + 1);
+						if(!d0 || !d1) continue;
 						for(int px = 0; px < 8; px++) {
 							scrntype_t c = (pat & (0x80 >> px)) ? fg : bg;
-							int sx = (col * 8 + px) * char_w;
-							dest[sx] = c;
-							if(char_w == 2) dest[sx + 1] = c;
+							int sx = (col * 8 + px) * 2;
+							d0[sx] = d0[sx + 1] = d1[sx] = d1[sx + 1] = c;
 						}
 					}
 				}
 			}
 		} else {
-			// N60m Graphics Mode: Mode 5 (320x200 15-color) or Mode 6 (640x200 4-color)
-			if(!w80_mode) {
-				// Mode 5: 320x200 15-color (2 pixels per byte across 2 planes)
+			// N60m グラフィックモード: ATTR = attr_base, VRAM = attr_base + 0x2000
+			uint16_t vram_base = (attr_base + 0x2000) & 0xffff;
+			if(graph_mode) {
+				// グラフィック モード3: 160x200 15色
 				for(int y = 0; y < 200; y++) {
 					scrntype_t* d0 = emu->get_screen_buffer(y * 2);
 					scrntype_t* d1 = emu->get_screen_buffer(y * 2 + 1);
 					if(!d0 || !d1) continue;
-					for(int bx = 0; bx < 80; bx++) {
-						uint8_t p0 = vbase[y * 80 + bx];
-						uint8_t p1 = vbase[0x4000 + y * 80 + bx];
-						for(int px = 0; px < 4; px++) {
-							int shift = 6 - px * 2;
-							uint8_t ci = (((p1 >> shift) & 3) << 2) | ((p0 >> shift) & 3);
-							scrntype_t c = palette_pc[ci];
-							int sx = (bx * 4 + px) * 2;
-							d0[sx] = d0[sx + 1] = d1[sx] = d1[sx + 1] = c;
+					for(int bx = 0; bx < 40; bx++) {
+						uint8_t attr = RAM[(attr_base + y * 40 + bx) & 0xffff];
+						uint8_t data = RAM[(vram_base + y * 40 + bx) & 0xffff];
+						for(int i = 6, px = 0; i >= 0; i -= 2, px++) {
+							uint8_t ci = (((data << 2) >> i) & 0x0c) | ((attr >> i) & 3);
+							scrntype_t c = palette_pc[col_cg2[css3][ci]];
+							int sx = (bx * 4 + px) * 4;
+							d0[sx] = d0[sx + 1] = d0[sx + 2] = d0[sx + 3] = c;
+							d1[sx] = d1[sx + 1] = d1[sx + 2] = d1[sx + 3] = c;
 						}
 					}
 				}
 			} else {
-				// Mode 6: 640x200 (8 pixels per byte)
+				// グラフィック モード4: 320x200 4色
+				uint8_t c_base = (css2 << 3) | (css1 << 2);
 				for(int y = 0; y < 200; y++) {
 					scrntype_t* d0 = emu->get_screen_buffer(y * 2);
 					scrntype_t* d1 = emu->get_screen_buffer(y * 2 + 1);
 					if(!d0 || !d1) continue;
-					for(int bx = 0; bx < 80; bx++) {
-						uint8_t p0 = vbase[y * 80 + bx];
-						uint8_t p1 = vbase[0x4000 + y * 80 + bx];
-						for(int px = 0; px < 8; px++) {
-							int shift = 7 - px;
-							uint8_t ci = (((p1 >> shift) & 1) << 1) | ((p0 >> shift) & 1);
-							scrntype_t c = palette_pc[ci];
-							int sx = bx * 8 + px;
-							d0[sx] = d1[sx] = c;
+					for(int bx = 0; bx < 40; bx++) {
+						uint8_t attr = RAM[(attr_base + y * 40 + bx) & 0xffff];
+						uint8_t data = RAM[(vram_base + y * 40 + bx) & 0xffff];
+						for(int i = 7, px = 0; i >= 0; i--, px++) {
+							uint8_t ci = c_base | (((data << 1) >> i) & 2) | ((attr >> i) & 1);
+							scrntype_t c = palette_pc[col_cg2[css3][ci]];
+							int sx = (bx * 8 + px) * 2;
+							d0[sx] = d0[sx + 1] = d1[sx] = d1[sx + 1] = c;
 						}
 					}
 				}
