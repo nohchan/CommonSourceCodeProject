@@ -667,8 +667,13 @@ void MEMORY::draw_screen()
 			// N60m Text Mode (40x20 or 80x20, 8x16 font -> 640x320/400)
 			int cols = w80_mode ? 80 : 40;
 			int char_w = w80_mode ? 1 : 2;
-			int ch_offset = w80_mode ? 0x800 : 0x400; // 40桁は+0x400、80桁は+0x800
 			const uint8_t* font = CGROM1 + 0x2000;
+
+			// N60m モードのテキスト/アトリビュート配置:
+			// portB0=0xF4/0xF6 のとき、テキストは 0x8200（vbase + 0x200）から始まり、
+			// アトリビュートは 0x8600（40桁時: +0x400後ろ）または 0x8A00（80桁時: +0x800後ろ）に配置される
+			uint16_t txt_ofs  = (portB0 & 0x80) ? 0x200 : 0x400;
+			uint16_t attr_ofs = (portB0 & 0x80) ? (w80_mode ? 0xa00 : 0x600) : 0x000;
 
 			for(int y = 0; y < SCREEN_HEIGHT; y++) {
 				scrntype_t* dest = emu->get_screen_buffer(y);
@@ -677,8 +682,8 @@ void MEMORY::draw_screen()
 
 			for(int row = 0; row < 20; row++) {
 				for(int col = 0; col < cols; col++) {
-					uint8_t attr = vbase[row * cols + col];
-					uint8_t ch   = vbase[ch_offset + row * cols + col];
+					uint8_t ch   = vbase[txt_ofs  + row * cols + col];
+					uint8_t attr = vbase[attr_ofs + row * cols + col];
 					uint8_t fg_idx = attr & 0x0f;
 					uint8_t bg_idx = (attr >> 4) & 0x0f;
 					// カラーコード0と8はどちらも黒なので、文字色と背景色が同色(黒)になる場合は白(15)で描画する
