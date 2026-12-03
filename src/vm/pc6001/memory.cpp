@@ -664,23 +664,21 @@ void MEMORY::draw_screen()
 		uint16_t mk2_base = (portB0 & 0x80) ? ((portB0 & 0x02) ? 0xc000 : 0x8000) : vram_head_mk2[page];
 		uint8_t* vbase = RAM + mk2_base;
 		if(!gfx_mode) {
-			// N60m Text Mode (40x20 or 80x20, 8x16 font -> 640x320/400)
+			// N60m Text Mode (40x20 or 80x12/20, 8x16 font -> 640x320/400)
 			int cols = w80_mode ? 80 : 40;
+			int rows = w80_mode ? 12 : 20;
 			int char_w = w80_mode ? 1 : 2;
 			const uint8_t* font = CGROM1 + 0x2000;
 
-			// N60m モードのテキスト/アトリビュート配置:
-			// portB0=0xF4/0xF6 のとき、テキストは 0x8200（vbase + 0x200）から始まり、
-			// アトリビュートは 0x8600（40桁時: +0x400後ろ）または 0x8A00（80桁時: +0x800後ろ）に配置される
 			uint16_t txt_ofs  = (portB0 & 0x80) ? ((portB0 & 0x02) ? 0x400 : 0x200) : 0x400;
-			uint16_t attr_ofs = (portB0 & 0x80) ? ((portB0 & 0x02) ? 0x000 : (txt_ofs + (w80_mode ? 0x800 : 0x400))) : 0x000;
+			uint16_t attr_ofs = (portB0 & 0x80) ? ((portB0 & 0x02) ? 0x800 : (txt_ofs + (w80_mode ? 0x800 : 0x400))) : 0x000;
 
 			for(int y = 0; y < SCREEN_HEIGHT; y++) {
 				scrntype_t* dest = emu->get_screen_buffer(y);
 				if(dest) memset(dest, 0, SCREEN_WIDTH * sizeof(scrntype_t));
 			}
 
-			for(int row = 0; row < 20; row++) {
+			for(int row = 0; row < rows; row++) {
 				for(int col = 0; col < cols; col++) {
 					uint8_t ch   = vbase[txt_ofs  + row * cols + col];
 					uint8_t attr = vbase[attr_ofs + row * cols + col];
