@@ -839,6 +839,13 @@ void MEMORY::draw_screen()
 		}
 		pos += snprintf(buf + pos, sizeof(buf) - pos, "\n");
 
+		// draw_screen() の snprintf の後に追加すると、PC周辺の機械語がそのままログに出ます
+		pos += snprintf(buf + pos, sizeof(buf) - pos, "CODE @%04X:", pc);
+		for(int i = -8; i < 16; i++) {
+			pos += snprintf(buf + pos, sizeof(buf) - pos, " %02X", read_data8((pc + i) & 0xffff));
+		}
+		pos += snprintf(buf + pos, sizeof(buf) - pos, "\n");
+
 		FILEIO* dfio = new FILEIO();
 		uint32_t mode = (dbg_count == 1) ? FILEIO_WRITE_BINARY : FILEIO_READ_WRITE_NEW_BINARY;
 		if(dfio->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/mk2_debug.txt"), mode)) {
