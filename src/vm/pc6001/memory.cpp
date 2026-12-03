@@ -857,6 +857,13 @@ void MEMORY::draw_screen()
 		}
 		pos += snprintf(buf + pos, sizeof(buf) - pos, "\n");
 
+		uint16_t sp = d_cpu ? (uint16_t)d_cpu->get_sp() : 0xffff;
+		pos += snprintf(buf + pos, sizeof(buf) - pos, "SP=%04X STACK:", sp);
+		for(int i = 0; i < 16; i++) {
+			pos += snprintf(buf + pos, sizeof(buf) - pos, " %02X", read_data8((sp + i) & 0xffff));
+		}
+		pos += snprintf(buf + pos, sizeof(buf) - pos, "\n");
+
 		FILEIO* dfio = new FILEIO();
 		uint32_t mode = (dbg_count == 1) ? FILEIO_WRITE_BINARY : FILEIO_READ_WRITE_NEW_BINARY;
 		if(dfio->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/mk2_debug.txt"), mode)) {
