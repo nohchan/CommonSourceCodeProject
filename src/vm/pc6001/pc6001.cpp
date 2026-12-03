@@ -63,7 +63,6 @@ VM::VM(EMU* parent_emu) : VM_TEMPLATE(parent_emu)
 #ifdef _PC6601SR
 	support_sub_cpu = false;
 #else
-	// PC6001V単独方式：SUBCPU.60 なしでも常に C++ 側の SUB デバイスを有効にする
 	support_sub_cpu = true;
 #endif
 	
@@ -121,6 +120,7 @@ VM::VM(EMU* parent_emu) : VM_TEMPLATE(parent_emu)
 	display->set_context_vdp(vdp);
 	display->set_vram_ptr(memory->get_vram());
 	display->set_context_timer(timer);
+
 	vdp->load_font_image(create_local_path(_T("CGROM60.60")));
 	// pc6001.cpp の該当箇所（vdp の信号接続部分）
 	vdp->set_context_vsync(display, SIG_DISPLAY_VSYNC, 1);
@@ -156,6 +156,7 @@ VM::VM(EMU* parent_emu) : VM_TEMPLATE(parent_emu)
 		sub->set_context_timer(timer);
 		drec->set_context_ear(sub, SIG_SUB_DATAREC, 1);
 		timer->set_context_sub(sub);
+		memory->set_context_sub(sub); // ← ★ここに追加！
 	}
 	if(support_pc80s31k) {
 		pio_fdd = new I8255(this, emu);

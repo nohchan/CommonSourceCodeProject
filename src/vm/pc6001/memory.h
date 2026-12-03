@@ -44,6 +44,7 @@ class MEMORY : public DEVICE
 private:
 	DEVICE *d_cpu;
 	TIMER *d_timer;
+	DEVICE *d_sub;
 
 	uint8_t MEMORY_BASE[MEMORY_SIZE];
 	uint8_t *CGROM;
@@ -87,6 +88,8 @@ public:
 	{
 		d_cpu = NULL;
 		d_timer = NULL;
+		d_sub = NULL;
+
 		inserted = false;
 		set_device_name(_T("Memory Bus"));
 	}
@@ -118,6 +121,11 @@ public:
 	{
 		d_timer = device;
 	}
+	void set_context_sub(DEVICE* device)
+	{
+		d_sub = device;
+	}
+
 	void open_cart(const _TCHAR* file_path);
 	void close_cart();
 	bool is_cart_inserted()
