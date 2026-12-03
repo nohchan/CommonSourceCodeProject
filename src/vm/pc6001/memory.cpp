@@ -535,13 +535,19 @@ void MEMORY::close_cart()
 void MEMORY::draw_screen()
 {
 #ifndef _PC6001
+	static const uint16_t vram_head_n60[] = { 0xc000, 0xe000, 0x8000, 0xa000 };
 	static const uint16_t vram_head_mk2[] = { 0x0000, 0x4000, 0x8000, 0xc000 };
 
-	bool n60_mode = !(portC1 & 0x02);               // bit1が0のときN60モード、1のときN60mモード
-	bool gfx_mode = (portC1 & 0x04) ? true : false;
-	bool w80_mode = (portC1 & 0x01) ? false : true;
+	// PC-6001mkII ポート0xC1 正確なビット定義:
+	// bit 1 (0x02): 1 = N60互換モード, 0 = N60m(mkII)モード
+	// bit 2 (0x04): 1 = テキストモード, 0 = グラフィックモード (N60m時)
+	// bit 0 (0x01): 1 = 80桁 / 640ドット, 0 = 40桁 / 320ドット (N60m時)
+	bool n60_mode = (portC1 & 0x02) ? true : false;
+	bool gfx_mode = (portC1 & 0x04) ? false : true;
+	bool w80_mode = (portC1 & 0x01) ? true : false;
+
 	// VDG6::SetAttrAddr 準拠: bit2を反転して AddrOff (0..3) を作る
-	// 0:0x0000, 1:0x2000, 2:0x4000, 3:0x6000 -> N60mでは <<1 なので 0x0000, 0x4000, 0x8000, 0xC000
+	// portB0=0x04 -> (~4 & 4) | (4 & 2) = 0 -> page = 0 (0x0000)
 	int page = (((~portB0 & 0x04) | (portB0 & 0x02)) >> 1) & 3;
 
 #if defined(_PC6001MK2SR) || defined(_PC6601SR)
@@ -572,7 +578,8 @@ void MEMORY::draw_screen()
 		// N60 Compatible Mode: portB0=0x04 のとき 0x0000 番地台が VRAM
 		static const uint16_t vram_head_n60[] = { 0x8000, 0xa000, 0x0000, 0x2000 };
 		int n60_page = (portB0 >> 1) & 3;
-		uint8_t* vbase = RAM + vram_head_n60[n60_page];
+		// N60 Compatible Mode (32x16 text or 256x192 / 128x192 graphics -> scaled to 640x400)
+		uint8_t* vbase = RAM + vram_head_n60[page];
 		uint8_t mode_attr = vbase[0];
 		bool is_ag = (mode_attr & 0x80) ? true : false;
 		uint8_t css = (mode_attr & 0x02) ? 1 : 0;
@@ -647,7 +654,7 @@ void MEMORY::draw_screen()
 			// N60m Text Mode (40x20 or 80x20, 8x16 font -> 640x320/400)
 			int cols = w80_mode ? 80 : 40;
 			int char_w = w80_mode ? 1 : 2;
-			int ch_offset = 0x800; // 40桁・80桁ともに文字VRAMは +0x800 から！
+			int ch_offset = w80_mode ? 0x800 : 0x400; // 40桁は+0x400、80桁は+0x800
 			const uint8_t* font = CGROM1 + 0x2000;
 
 			for(int y = 0; y < SCREEN_HEIGHT; y++) {
