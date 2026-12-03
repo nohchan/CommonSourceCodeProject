@@ -672,8 +672,8 @@ void MEMORY::draw_screen()
 			// N60m モードのテキスト/アトリビュート配置:
 			// portB0=0xF4/0xF6 のとき、テキストは 0x8200（vbase + 0x200）から始まり、
 			// アトリビュートは 0x8600（40桁時: +0x400後ろ）または 0x8A00（80桁時: +0x800後ろ）に配置される
-			uint16_t txt_ofs  = (portB0 & 0x80) ? 0x200 : 0x400;
-			uint16_t attr_ofs = (portB0 & 0x80) ? (w80_mode ? 0xa00 : 0x600) : 0x000;
+			uint16_t txt_ofs  = (portB0 & 0x80) ? ((portB0 & 0x02) ? 0x000 : 0x200) : 0x400;
+			uint16_t attr_ofs = (portB0 & 0x80) ? (txt_ofs + (w80_mode ? 0x800 : 0x400)) : 0x000;
 
 			for(int y = 0; y < SCREEN_HEIGHT; y++) {
 				scrntype_t* dest = emu->get_screen_buffer(y);
