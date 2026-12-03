@@ -221,7 +221,7 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 				cpu_status = SS_IDLE;
 			} else {
 				switch(comm) {
-				case 0x06: // STICK, STRIG (割り込みではなく Port A へ直接1バイト応答する)
+				case 0x06: // STICK, STRIG (Port A へ joy データを書き込んで割り込みを発火)
 					{
 						uint8_t joy = 0x00;
 						if(key_stat[0x20] || key_stat['Z']) joy |= 0x80;
@@ -231,6 +231,7 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 						if(key_stat[0x28]) joy |= 0x08;
 						if(key_stat[0x26]) joy |= 0x04;
 						write_pio_ext(joy);
+						d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
 					}
 					break;
 				case 0x0c: // サブCPU初期化 / ファンクションキー設定 (応答なし)
