@@ -240,6 +240,10 @@ public:
 	{
 		intr_enb = value;
 	}
+	uint8_t get_im()
+	{
+		return im;
+	}
 };
 
 #endif
