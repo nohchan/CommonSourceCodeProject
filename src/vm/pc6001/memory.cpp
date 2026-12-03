@@ -857,12 +857,20 @@ void MEMORY::draw_screen()
 		}
 		pos += snprintf(buf + pos, sizeof(buf) - pos, "\n");
 
-		uint16_t sp = d_cpu ? (uint16_t)d_cpu->get_sp() : 0xffff;
-		pos += snprintf(buf + pos, sizeof(buf) - pos, "SP=%04X STACK:", sp);
-		for(int i = 0; i < 16; i++) {
-			pos += snprintf(buf + pos, sizeof(buf) - pos, " %02X", read_data8((sp + i) & 0xffff));
+		if(d_cpu) {
+			_TCHAR reg_buf[256] = {0};
+			d_cpu->get_debug_regs_info(reg_buf, sizeof(reg_buf) / sizeof(_TCHAR));
+			pos += snprintf(buf + pos, sizeof(buf) - pos, "CPU: %s\n", (const char*)reg_buf);
+			const char* sp_ptr = strstr((const char*)reg_buf, "SP=");
+			if(sp_ptr) {
+				uint16_t sp = (uint16_t)strtoul(sp_ptr + 3, NULL, 16);
+				pos += snprintf(buf + pos, sizeof(buf) - pos, "STACK @%04X:", sp);
+				for(int i = 0; i < 16; i++) {
+					pos += snprintf(buf + pos, sizeof(buf) - pos, " %02X", read_data8((sp + i) & 0xffff));
+				}
+				pos += snprintf(buf + pos, sizeof(buf) - pos, "\n");
+			}
 		}
-		pos += snprintf(buf + pos, sizeof(buf) - pos, "\n");
 
 		FILEIO* dfio = new FILEIO();
 		uint32_t mode = (dbg_count == 1) ? FILEIO_WRITE_BINARY : FILEIO_READ_WRITE_NEW_BINARY;
