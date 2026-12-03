@@ -671,7 +671,7 @@ void MEMORY::draw_screen()
 			const uint8_t* font = CGROM1 + 0x2000;
 
 			uint16_t txt_ofs  = (portB0 & 0x80) ? ((portB0 & 0x02) ? 0x400 : 0x200) : 0x400;
-			uint16_t attr_ofs = (portB0 & 0x80) ? ((portB0 & 0x02) ? 0x800 : (txt_ofs + (w80_mode ? 0x800 : 0x400))) : 0x000;
+			uint16_t attr_ofs = (portB0 & 0x80) ? ((portB0 & 0x02) ? 0x000 : (txt_ofs + (w80_mode ? 0x800 : 0x400))) : 0x000;
 
 			for(int y = 0; y < SCREEN_HEIGHT; y++) {
 				scrntype_t* dest = emu->get_screen_buffer(y);
