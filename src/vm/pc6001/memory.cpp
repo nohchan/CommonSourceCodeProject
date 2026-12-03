@@ -556,9 +556,9 @@ void MEMORY::draw_screen()
 	bool gfx_mode = (portC1 & 0x04) ? false : true;
 	bool w80_mode = (portC1 & 0x01) ? true : false;
 
-	// PC-6001mkII N60mモード: portB0 の bit2, bit1 で 16KB 単位のページを選択
-	// B0=0xF0 -> 0 (0x0000), B0=0xF2 -> 1 (0x4000), B0=0xF4 -> 2 (0x8000), B0=0xF6 -> 3 (0xC000)
-	int page = (portB0 >> 1) & 3;
+	// 429行目付近：元の VDG6 準拠の page 計算に戻す
+	// B0=0x04 -> page=0 (0x0000), B0=0xF0 -> page=2 (0x8000), B0=0xF2 -> page=3 (0xC000)
+	int page = (((~portB0 & 0x04) | (portB0 & 0x02)) >> 1) & 3;
 
 #if defined(_PC6001MK2SR) || defined(_PC6601SR)
 	if(static_cast<VM*>(vm)->sr_mode) {
@@ -659,7 +659,10 @@ void MEMORY::draw_screen()
 		}
 	} else {
 		// N60m (mk2) Mode
-		uint8_t* vbase = RAM + vram_head_mk2[page];
+		// B0=0x04 (bit7=0) のモード選択画面は 0x0000 ページ、
+		// B0=0xF0..0xF6 (bit7=1) の N60m BASIC 画面は 0x8000 ページ（B0のbit1で 0x8000 / 0xC000 切替、ただしB0=F4/F6は0x8000）
+		uint16_t mk2_base = (portB0 & 0x80) ? 0x8000 : vram_head_mk2[page];
+		uint8_t* vbase = RAM + mk2_base;
 		if(!gfx_mode) {
 			// N60m Text Mode (40x20 or 80x20, 8x16 font -> 640x320/400)
 			int cols = w80_mode ? 80 : 40;
