@@ -18,8 +18,9 @@
 #include "../../emu.h"
 #include "../device.h"
 
-#define SIG_SUB_DATAREC	0
-#define SIG_SUB_RXRDY	1
+#define SIG_SUB_DATAREC		0
+#define SIG_SUB_RXRDY		1
+#define SIG_SUB_N60_MODE	2
 
 class FILEIO;
 
@@ -51,7 +52,8 @@ private:
 	uint8_t prev_key_code;
 	int sub_event_id;
 	uint8_t get_key_code();
-	void write_pio_ext(uint8_t data); // ← この1行を追加
+	void write_pio_ext(uint8_t data);
+	bool n60_mode;
 	
 public:
 	SUB(VM_TEMPLATE* parent_vm, EMU* parent_emu) : DEVICE(parent_vm, parent_emu)

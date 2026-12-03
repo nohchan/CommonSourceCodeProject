@@ -78,6 +78,12 @@ static void log_sub_io(const char* dir, uint8_t port, uint8_t val, uint16_t pc) 
 
 void SUB::initialize()
 {
+#ifdef _PC6001
+	n60_mode = true;
+#else
+	n60_mode = false;
+#endif
+
 	fio = new FILEIO();
 	play = rec = false;
 	play_size = play_ptr = 0;
@@ -111,6 +117,12 @@ void SUB::release()
 
 void SUB::reset()
 {
+#ifdef _PC6001
+	n60_mode = true;
+#else
+	n60_mode = false;
+#endif
+
 	if(cmt_event_id != -1) {
 		cancel_event(this, cmt_event_id);
 		cmt_event_id = -1;
@@ -344,51 +356,86 @@ void SUB::event_callback(int event_id, int err)
 			return;
 		}
 
-		if(sub_step == STEP_INTCHK) {
-			if(cpu_status == SS_IDLE && intr_flag != 0) {
-				if(intr_flag & IR_JOY)       cpu_status = SS_JOY;
-				else if(intr_flag & IR_CMTR) cpu_status = SS_CMTR;
-				else if(intr_flag & IR_KEY2) cpu_status = SS_KEY2;
-				else if(intr_flag & IR_KEY3) cpu_status = SS_KEY3;
+		if(n60_mode) {
+			// N60モード (初代PC-6001 / mkII以降のモード5): IM 1 のためベクタ→データの2バイト送信
+			if(sub_step == STEP_INTCHK) {
+				if(cpu_status == SS_IDLE && intr_flag != 0) {
+					if(intr_flag & IR_JOY)       cpu_status = SS_JOY;
+					else if(intr_flag & IR_CMTR) cpu_status = SS_CMTR;
+					else if(intr_flag & IR_KEY2) cpu_status = SS_KEY2;
+					else if(intr_flag & IR_KEY3) cpu_status = SS_KEY3;
 
-				if(cpu_status != SS_IDLE) {
-					sub_step = STEP_VECTOR;
+					if(cpu_status != SS_IDLE) {
+						sub_step = STEP_VECTOR;
+					}
+				}
+			} else if(sub_step == STEP_VECTOR) {
+				uint8_t vec = 0xff;
+				if(cpu_status == SS_JOY)       vec = 0x16;
+				else if(cpu_status == SS_CMTR) vec = IVEC_CMT_R;
+				else if(cpu_status == SS_KEY2) vec = IVEC_KEY2;
+				else if(cpu_status == SS_KEY3) vec = IVEC_KEY3;
+
+				sub_intr_vec = vec;
+				write_pio_ext(vec);
+				d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
+				sub_step = STEP_DATA;
+			} else if(sub_step == STEP_DATA) {
+				if(cpu_status == SS_CMTR) {
+					write_pio_ext(cmt_data);
+					intr_flag &= ~IR_CMTR;
+				} else if(cpu_status == SS_KEY2) {
+					write_pio_ext(key_code);
+					intr_flag &= ~IR_KEY2;
+				} else if(cpu_status == SS_KEY3) {
+					write_pio_ext(key_code);
+					intr_flag &= ~IR_KEY3;
+				} else if(cpu_status == SS_JOY) {
+					uint8_t joy = 0x00;
+					if(key_stat[0x20] || key_stat['Z']) joy |= 0x80;
+					if(key_stat[0x10] || key_stat['X']) joy |= (0x40 | 0x02 | 0x01);
+					if(key_stat[0x25]) joy |= 0x20;
+					if(key_stat[0x27]) joy |= 0x10;
+					if(key_stat[0x28]) joy |= 0x08;
+					if(key_stat[0x26]) joy |= 0x04;
+					write_pio_ext(joy);
+					intr_flag &= ~IR_JOY;
+				}
+				cpu_status = SS_IDLE;
+				sub_step = STEP_INTCHK;
+			}
+		} else {
+			// N60mモード (mkII / mkIISR / 6601 / 6601SR): IM 2 のためデータ本体のみ1バイト送信
+			if(cpu_status == SS_IDLE && intr_flag != 0) {
+				if(intr_flag & IR_JOY) {
+					uint8_t joy = 0x00;
+					if(key_stat[0x20] || key_stat['Z']) joy |= 0x80;
+					if(key_stat[0x10] || key_stat['X']) joy |= (0x40 | 0x02 | 0x01);
+					if(key_stat[0x25]) joy |= 0x20;
+					if(key_stat[0x27]) joy |= 0x10;
+					if(key_stat[0x28]) joy |= 0x08;
+					if(key_stat[0x26]) joy |= 0x04;
+					sub_intr_vec = 0x16;
+					write_pio_ext(joy);
+					d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
+					intr_flag &= ~IR_JOY;
+				} else if(intr_flag & IR_CMTR) {
+					sub_intr_vec = IVEC_CMT_R;
+					write_pio_ext(cmt_data);
+					d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
+					intr_flag &= ~IR_CMTR;
+				} else if(intr_flag & IR_KEY2) {
+					sub_intr_vec = IVEC_KEY2;
+					write_pio_ext(key_code);
+					d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
+					intr_flag &= ~IR_KEY2;
+				} else if(intr_flag & IR_KEY3) {
+					sub_intr_vec = IVEC_KEY3;
+					write_pio_ext(key_code);
+					d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
+					intr_flag &= ~IR_KEY3;
 				}
 			}
-		} else if(sub_step == STEP_VECTOR) {
-			uint8_t vec = 0xff;
-			if(cpu_status == SS_JOY)       vec = 0x16; // IVEC_JOY
-			else if(cpu_status == SS_CMTR) vec = IVEC_CMT_R;
-			else if(cpu_status == SS_KEY2) vec = IVEC_KEY2;
-			else if(cpu_status == SS_KEY3) vec = IVEC_KEY3;
-
-			sub_intr_vec = vec; // ← この1行を追加！
-			write_pio_ext(vec);
-			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
-			sub_step = STEP_DATA;
-		} else if(sub_step == STEP_DATA) {
-			if(cpu_status == SS_CMTR) {
-				write_pio_ext(cmt_data);
-				intr_flag &= ~IR_CMTR;
-			} else if(cpu_status == SS_KEY2) {
-				write_pio_ext(key_code);
-				intr_flag &= ~IR_KEY2;
-			} else if(cpu_status == SS_KEY3) {
-				write_pio_ext(key_code);
-				intr_flag &= ~IR_KEY3;
-			} else if(cpu_status == SS_JOY) {
-				uint8_t joy = 0x00;
-				if(key_stat[0x20] || key_stat['Z']) joy |= 0x80;
-				if(key_stat[0x10] || key_stat['X']) joy |= (0x40 | 0x02 | 0x01);
-				if(key_stat[0x25]) joy |= 0x20;
-				if(key_stat[0x27]) joy |= 0x10;
-				if(key_stat[0x28]) joy |= 0x08;
-				if(key_stat[0x26]) joy |= 0x04;
-				write_pio_ext(joy);
-				intr_flag &= ~IR_JOY;
-			}
-			cpu_status = SS_IDLE;
-			sub_step = STEP_INTCHK;
 		}
 	}
 }
@@ -399,6 +446,9 @@ void SUB::write_signal(int id, uint32_t data, uint32_t mask)
 		drec_in = ((data & mask) != 0);
 	} else if(id == SIG_SUB_RXRDY) {
 		rxrdy_in = ((data & mask) != 0);
+	} else if(id == SIG_SUB_N60_MODE) {
+		n60_mode = ((data & mask) != 0);
+		sub_step = STEP_INTCHK;
 	}
 }
 

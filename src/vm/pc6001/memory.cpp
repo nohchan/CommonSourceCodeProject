@@ -10,6 +10,7 @@
 
 #include "memory.h"
 #include "timer.h"
+#include "sub.h"
 
 struct IoLog {
 	uint8_t rw;   // 0:Write, 1:Read
@@ -144,6 +145,12 @@ void MEMORY::reset()
 	portB0 = 0x00;
 	portC0 = 0x00;
 	portC1 = 0x00;
+#ifdef _PC6001
+	if(d_sub) d_sub->write_signal(SIG_SUB_N60_MODE, 1, 1);
+#else
+	if(d_sub) d_sub->write_signal(SIG_SUB_N60_MODE, 0, 1);
+#endif
+
 	portC2 = 0x00;
 	portC3 = 0x00;
 	portC8 = 0x00;
@@ -386,6 +393,9 @@ void MEMORY::write_io8(uint32_t addr, uint32_t data)
 		break;
 	case 0xc1:
 		portC1 = data;
+		if(d_sub) {
+			d_sub->write_signal(SIG_SUB_N60_MODE, (data & 0x02) ? 1 : 0, 1);
+		}
 #if defined(_PC6001MK2SR) || defined(_PC6601SR)
 		static_cast<VM*>(vm)->sr_mode = (data & 0x08) ? 0 : 1;
 		update_bank();
