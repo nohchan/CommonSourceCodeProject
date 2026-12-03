@@ -57,10 +57,12 @@ enum {
 #define SET_WR(v) d_pio->write_signal(SIG_I8255_PORT_C, (v) ? 0xff : 0, 0x10)
 #define SET_RD(v) d_pio->write_signal(SIG_I8255_PORT_C, (v) ? 0xff : 0, 0x40)
 
-// sub.cpp の #define SET_RD(v) の直下に追加
+static uint8_t sub_intr_vec = 0x02;
+
 static void log_sub_io(const char* dir, uint8_t port, uint8_t val, uint16_t pc) {
 	static int cnt = 0;
 	if(cnt >= 64) return;
+	
 	cnt++;
 	FILEIO* f = new FILEIO();
 	if(f->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/sub_debug.txt"),
@@ -221,7 +223,7 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 				cpu_status = SS_IDLE;
 			} else {
 				switch(comm) {
-				case 0x06: // STICK, STRIG (Port A へ joy データを書き込んで割り込みを発火)
+				case 0x06: // STICK, STRIG
 					{
 						uint8_t joy = 0x00;
 						if(key_stat[0x20] || key_stat['Z']) joy |= 0x80;
@@ -231,6 +233,7 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 						if(key_stat[0x28]) joy |= 0x08;
 						if(key_stat[0x26]) joy |= 0x04;
 						write_pio_ext(joy);
+						sub_intr_vec = 0x16; // ジョイスティック応答ベクタは 0x16
 						d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
 					}
 					break;
@@ -288,9 +291,8 @@ uint32_t SUB::read_io8(uint32_t addr)
 
 uint32_t SUB::get_intr_ack()
 {
-	// Z80が割り込み応答した時点でIRQ線だけ下げる (Port AのベクタはZ80がIN A,(0x90)で読むまで残す！)
 	d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
-	return 0xff;
+	return sub_intr_vec;
 }
 
 void SUB::event_frame()

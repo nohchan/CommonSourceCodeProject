@@ -874,6 +874,18 @@ void MEMORY::draw_screen()
 			}
 		}
 
+		// memory.cpp の draw_screen() のデバッグ出力（SNAP）に追加
+		uint16_t txt_addr = 0xffff;
+		for(int i = 0; i < 0xfff0; i++) {
+			if((RAM[i] == 'P' && RAM[i+1] == 'C' && RAM[i+2] == '-') ||
+			   (RAM[i] == 'S' && RAM[i+1] == 'E' && RAM[i+2] == 'L') ||
+			   (RAM[i] == 'H' && RAM[i+1] == 'o' && RAM[i+2] == 'w')) {
+				txt_addr = (uint16_t)i;
+				break;
+			}
+		}
+		pos += snprintf(buf + pos, sizeof(buf) - pos, "TXT_ADDR=%04X portB0=%02X portC1=%02X\n", txt_addr, portB0, portC1);
+
 		FILEIO* dfio = new FILEIO();
 		uint32_t mode = (dbg_count == 1) ? FILEIO_WRITE_BINARY : FILEIO_READ_WRITE_BINARY;
 		if(dfio->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/mk2_debug.txt"), mode)) {
