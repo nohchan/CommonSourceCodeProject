@@ -474,7 +474,7 @@ void MEMORY::event_vline(int v, int clock)
 			register_event_by_clock(this, EVENT_HBLANK, (uint64_t)((double)CPU_CLOCKS / FRAMES_PER_SEC / LINES_PER_FRAME * 296 / 455), false, NULL);
 		}
 	}
-#ifndef _PC6001
+#if defined(_PC6601) || defined(_PC6001MK2SR) || defined(_PC6601SR)
 	if(v == 200 && d_timer) {
 		d_timer->write_signal(SIG_TIMER_IRQ_VRTC, 1, 1);
 	}

@@ -261,6 +261,7 @@ void TIMER::update_intr()
 	} else
 #endif
 	{
+		NewIRQ &= 0x07; // PC-6001mkII の割り込みは Sub-CPU(0x01), Joystick(0x02), Timer(0x04) のみ
 		if(portF3 & 0x01) {
 			NewIRQ &= ~0x01;
 		}
