@@ -887,6 +887,18 @@ void MEMORY::draw_screen()
 		}
 		pos += snprintf(buf + pos, sizeof(buf) - pos, "TXT_ADDR=%04X portB0=%02X portC1=%02X\n", txt_addr, portB0, portC1);
 
+		if(txt_addr != 0xffff) {
+			pos += snprintf(buf + pos, sizeof(buf) - pos, "VRAM_DUMP @0400:\n");
+			for(int r = 0; r < 16 && pos < (int)sizeof(buf) - 64; r++) {
+				pos += snprintf(buf + pos, sizeof(buf) - pos, "%04X:", 0x0400 + r * 32);
+				for(int c = 0; c < 32; c++) {
+					uint8_t ch = RAM[0x0400 + r * 32 + c];
+					pos += snprintf(buf + pos, sizeof(buf) - pos, "%c", (ch >= 0x20 && ch <= 0x7e) ? ch : '.');
+				}
+				pos += snprintf(buf + pos, sizeof(buf) - pos, "\n");
+			}
+		}
+
 		FILEIO* dfio = new FILEIO();
 		uint32_t mode = (dbg_count == 1) ? FILEIO_WRITE_BINARY : FILEIO_READ_WRITE_BINARY;
 		if(dfio->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/mk2_debug.txt"), mode)) {
