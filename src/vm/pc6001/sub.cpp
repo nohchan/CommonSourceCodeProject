@@ -57,6 +57,23 @@ enum {
 #define SET_WR(v) d_pio->write_signal(SIG_I8255_PORT_C, (v) ? 0xff : 0, 0x10)
 #define SET_RD(v) d_pio->write_signal(SIG_I8255_PORT_C, (v) ? 0xff : 0, 0x40)
 
+// sub.cpp の #define SET_RD(v) の直下に追加
+static void log_sub_io(const char* dir, uint8_t port, uint8_t val, uint16_t pc) {
+	static int cnt = 0;
+	if(cnt >= 64) return;
+	cnt++;
+	FILEIO* f = new FILEIO();
+	if(f->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/sub_debug.txt"),
+	            (cnt == 1) ? FILEIO_WRITE_BINARY : FILEIO_READ_WRITE_BINARY)) {
+		if(cnt > 1) f->Fseek(0, FILEIO_SEEK_END);
+		char line[128];
+		snprintf(line, sizeof(line), "#%02d %s port=%02X val=%02X PC=%04X\n", cnt, dir, port, val, pc);
+		f->Fwrite(line, strlen(line), 1);
+		f->Fclose();
+	}
+	delete f;
+}
+
 void SUB::initialize()
 {
 	fio = new FILEIO();
@@ -188,6 +205,7 @@ uint8_t SUB::get_key_code()
 void SUB::write_io8(uint32_t addr, uint32_t data)
 {
 	if((addr & 0xf0) == 0x90) {
+		log_sub_io("W", addr & 0xff, data & 0xff, d_cpu ? (uint16_t)d_cpu->get_pc() : 0xffff);
 		d_pio->write_io8(addr, data);
 		if((addr & 0xff) == 0x90) {
 			uint8_t comm = data & 0xff;
@@ -244,6 +262,7 @@ uint32_t SUB::read_io8(uint32_t addr)
 {
 	if((addr & 0xf0) == 0x90) {
 		uint32_t val = d_pio->read_io8(addr);
+		log_sub_io("R", addr & 0xff, val & 0xff, d_cpu ? (uint16_t)d_cpu->get_pc() : 0xffff);
 		if((addr & 0xff) == 0x90) {
 			// Z80がPort Aからデータを読み取ったので、次のデータ送信を許可する
 			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
