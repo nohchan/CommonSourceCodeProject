@@ -678,8 +678,8 @@ void MEMORY::draw_screen()
 		if(char_mode) {
 			// N60m キャラクタモード: 40桁 x 20行、フォント 8x10ドット (640x400に2倍拡大)
 			const uint8_t* font = CGROM1 + 0x2000;
-			uint16_t txt_base = (attr_base + ((portC1 & 0x01) ? 0x0200 : 0x0400)) & 0xffff;
-			uint16_t atr_base = (portC1 & 0x01) ? ((txt_base + 0x0400) & 0xffff) : attr_base;
+			uint16_t txt_base = (attr_base + 0x0400) & 0xffff;
+			uint16_t atr_base = attr_base;
 
 			for(int y = 0; y < SCREEN_HEIGHT; y++) {
 				scrntype_t* dest = emu->get_screen_buffer(y);
