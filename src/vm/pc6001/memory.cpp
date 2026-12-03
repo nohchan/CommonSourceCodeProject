@@ -858,10 +858,12 @@ void MEMORY::draw_screen()
 		pos += snprintf(buf + pos, sizeof(buf) - pos, "\n");
 
 		if(d_cpu) {
-			_TCHAR reg_buf[256] = {0};
+			_TCHAR reg_buf[512] = {0};
 			d_cpu->get_debug_regs_info(reg_buf, sizeof(reg_buf) / sizeof(_TCHAR));
-			pos += snprintf(buf + pos, sizeof(buf) - pos, "CPU: %s\n", (const char*)reg_buf);
+			pos += snprintf(buf + pos, sizeof(buf) - pos, "CPU:\n%s\n", (const char*)reg_buf);
+			// "SP=" と "SP:" のどちらの表記にも対応してSPの値を取得
 			const char* sp_ptr = strstr((const char*)reg_buf, "SP=");
+			if(!sp_ptr) sp_ptr = strstr((const char*)reg_buf, "SP:");
 			if(sp_ptr) {
 				uint16_t sp = (uint16_t)strtoul(sp_ptr + 3, NULL, 16);
 				pos += snprintf(buf + pos, sizeof(buf) - pos, "STACK @%04X:", sp);
@@ -873,13 +875,13 @@ void MEMORY::draw_screen()
 		}
 
 		FILEIO* dfio = new FILEIO();
-		uint32_t mode = (dbg_count == 1) ? FILEIO_WRITE_BINARY : FILEIO_READ_WRITE_NEW_BINARY;
+		uint32_t mode = (dbg_count == 1) ? FILEIO_WRITE_BINARY : FILEIO_READ_WRITE_BINARY;
 		if(dfio->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/mk2_debug.txt"), mode)) {
-    		if(dbg_count > 1) {
-        		dfio->Fseek(0, FILEIO_SEEK_END);
-    		}
-    		dfio->Fwrite(buf, strlen(buf), 1);
-    		dfio->Fclose();
+			if(dbg_count > 1) {
+				dfio->Fseek(0, FILEIO_SEEK_END);
+			}
+			dfio->Fwrite(buf, strlen(buf), 1);
+			dfio->Fclose();
 		}
 		delete dfio;
 	}
