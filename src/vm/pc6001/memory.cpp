@@ -660,17 +660,15 @@ void MEMORY::draw_screen()
 			}
 		}
 	} else {
-		// N60m (mk2) Mode — PC6001V (VDG62 / PCZ80_07) 100%準拠
+		// N60m (mk2) Mode — PC6001V (VDG62 / PCZ80_07) 準拠
 		bool char_mode  = (portC1 & 0x04) ? true : false; // bit 2: 1=テキスト, 0=グラフィック
 		bool graph_mode = (portC1 & 0x08) ? true : false; // bit 3: 1=160x200(15色), 0=320x200(4色)
 		uint8_t css1 =  portC0       & 1;
 		uint8_t css2 = (portC0 >> 1) & 1;
 		uint8_t css3 = (portC0 >> 2) & 1;
 
-		// VDG62 アドレス計算: AddrOff = ((~portB0 & 4) | (portB0 & 2)) << 12
-		// N60m ATTR先頭 = AddrOff << 1 (B0=0x04->0x0000, B0=0xF0/F4->0x8000, B0=0xF2/F6->0xC000)
-		uint16_t addr_off  = (((~portB0 & 0x04) | (portB0 & 0x02)) << 12);
-		uint16_t attr_base = (addr_off << 1) & 0xffff;
+		// B0=0x04 (bit7=0) -> 0x0000, B0=0xF0/0xF4 (bit7=1, bit1=0) -> 0x8000, B0=0xF2/0xF6 (bit7=1, bit1=1) -> 0xC000
+		uint16_t attr_base = (portB0 & 0x80) ? ((portB0 & 0x02) ? 0xc000 : 0x8000) : 0x0000;
 
 		static const uint8_t col_cg2[2][16] = {
 			{  0,  4,  1,  5,  2,  6,  3,  7,  8, 12,  9, 13, 10, 14, 11, 15 },
@@ -678,10 +676,9 @@ void MEMORY::draw_screen()
 		};
 
 		if(char_mode) {
-			// N60m キャラクタモード: 常に 40桁 x 20行、フォント 8x10ドット (画面上は 640x400 に2倍拡大)
+			// N60m キャラクタモード: 40桁 x 20行、フォント 8x10ドット (640x400に2倍拡大)
 			const uint8_t* font = CGROM1 + 0x2000;
 			uint16_t txt_base = (attr_base + ((portC1 & 0x01) ? 0x0200 : 0x0400)) & 0xffff;
-			// portC1 bit0=1 (0x8200) のときはアトリビュートが後ろ(+0x400)に配置される
 			uint16_t atr_base = (portC1 & 0x01) ? ((txt_base + 0x0400) & 0xffff) : attr_base;
 
 			for(int y = 0; y < SCREEN_HEIGHT; y++) {
