@@ -549,11 +549,11 @@ void MEMORY::draw_screen()
 	static const uint16_t vram_head_mk2[] = { 0x0000, 0x4000, 0x8000, 0xc000 };
 
 	// PC-6001mkII ポート0xC1 正確なビット定義:
-	// bit 0 (0x01): 1 = 40桁 / 320ドット, 0 = 80桁 / 640ドット
+	// bit 0 (0x01): 1 = 80桁 / 640ドット, 0 = 40桁 / 320ドット
 	// bit 1 (0x02): 1 = N60互換モード, 0 = N60m(mkII)モード
 	// bit 2 (0x04): 1 = テキストモード, 0 = グラフィックモード (N60m時)
 	// bit 3 (0x08): 1 = 縦20行(320ライン), 0 = 縦25行(400ライン)
-	bool w80_mode = (portC1 & 0x01) ? false : true;
+	bool w80_mode = (portC1 & 0x01) ? true : false;
 	bool n60_mode = (portC1 & 0x02) ? true : false;
 	bool gfx_mode = (portC1 & 0x04) ? false : true;
 	bool row25_mode = (portC1 & 0x08) ? false : true;
