@@ -221,8 +221,21 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 				cpu_status = SS_IDLE;
 			} else {
 				switch(comm) {
-				case 0x06: // STICK, STRIG
-					intr_flag |= IR_JOY;
+				case 0x06: // STICK, STRIG (割り込みではなく Port A へ直接1バイト応答する)
+					{
+						uint8_t joy = 0x00;
+						if(key_stat[0x20] || key_stat['Z']) joy |= 0x80;
+						if(key_stat[0x10] || key_stat['X']) joy |= (0x40 | 0x02 | 0x01);
+						if(key_stat[0x25]) joy |= 0x20;
+						if(key_stat[0x27]) joy |= 0x10;
+						if(key_stat[0x28]) joy |= 0x08;
+						if(key_stat[0x26]) joy |= 0x04;
+						write_pio_ext(joy);
+					}
+					break;
+				case 0x0c: // サブCPU初期化 / ファンクションキー設定 (応答なし)
+				case 0x2c: // サブCPU動作モード設定 (応答なし)
+				case 0x34: // サブCPU動作モード設定 (応答なし)
 					break;
 				case 0x19: // CMT(LOAD) OPEN
 					cmt_status = LOADOPEN;
