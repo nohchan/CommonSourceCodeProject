@@ -549,12 +549,14 @@ void MEMORY::draw_screen()
 	static const uint16_t vram_head_mk2[] = { 0x0000, 0x4000, 0x8000, 0xc000 };
 
 	// PC-6001mkII ポート0xC1 正確なビット定義:
+	// bit 0 (0x01): 1 = 40桁 / 320ドット, 0 = 80桁 / 640ドット
 	// bit 1 (0x02): 1 = N60互換モード, 0 = N60m(mkII)モード
 	// bit 2 (0x04): 1 = テキストモード, 0 = グラフィックモード (N60m時)
-	// bit 0 (0x01): 1 = 80桁 / 640ドット, 0 = 40桁 / 320ドット (N60m時)
+	// bit 3 (0x08): 1 = 縦20行(320ライン), 0 = 縦25行(400ライン)
+	bool w80_mode = (portC1 & 0x01) ? false : true;
 	bool n60_mode = (portC1 & 0x02) ? true : false;
 	bool gfx_mode = (portC1 & 0x04) ? false : true;
-	bool w80_mode = (portC1 & 0x01) ? true : false;
+	bool row25_mode = (portC1 & 0x08) ? false : true;
 
 	// 429行目付近：元の VDG6 準拠の page 計算に戻す
 	// B0=0x04 -> page=0 (0x0000), B0=0xF0 -> page=2 (0x8000), B0=0xF2 -> page=3 (0xC000)
@@ -664,10 +666,11 @@ void MEMORY::draw_screen()
 		uint16_t mk2_base = (portB0 & 0x80) ? ((portB0 & 0x02) ? 0xc000 : 0x8000) : vram_head_mk2[page];
 		uint8_t* vbase = RAM + mk2_base;
 		if(!gfx_mode) {
-			// N60m Text Mode (40x20 or 80x12/20, 8x16 font -> 640x320/400)
+			// N60m Text Mode (40x20 or 80x20/25, 8x16 font)
 			int cols = w80_mode ? 80 : 40;
-			int rows = w80_mode ? 10 : 20;
+			int rows = row25_mode ? 25 : 20;
 			int char_w = w80_mode ? 1 : 2;
+			int y_offset = row25_mode ? 0 : 40; // 25行時は画面上端(0)から、20行時は中央寄せ(+40)
 			const uint8_t* font = CGROM1 + 0x2000;
 
 			uint16_t txt_ofs  = (portB0 & 0x80) ? ((portB0 & 0x02) ? 0x400 : 0x200) : 0x400;
@@ -693,7 +696,7 @@ void MEMORY::draw_screen()
 
 					for(int py = 0; py < 16; py++) {
 						uint8_t pat = font[ch * 16 + py];
-						int sy = 40 + row * 16 + py;
+						int sy = y_offset + row * 16 + py;
 						scrntype_t* dest = emu->get_screen_buffer(sy);
 						if(!dest) continue;
 						for(int px = 0; px < 8; px++) {
