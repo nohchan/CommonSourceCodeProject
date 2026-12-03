@@ -664,7 +664,7 @@ void MEMORY::draw_screen()
 			// N60m Text Mode (40x20 or 80x20, 8x16 font -> 640x320/400)
 			int cols = w80_mode ? 80 : 40;
 			int char_w = w80_mode ? 1 : 2;
-			int ch_offset = 0x800; // PC-6001mkII N60mテキストは40桁・80桁ともに文字VRAMが+0x800
+			int ch_offset = w80_mode ? 0x800 : 0x400; // 40桁は+0x400、80桁は+0x800
 			const uint8_t* font = CGROM1 + 0x2000;
 
 			for(int y = 0; y < SCREEN_HEIGHT; y++) {
@@ -839,7 +839,7 @@ void MEMORY::draw_screen()
 			prev_sig[i] = cur_sig[i];
 		}
 	}
-	if(dbg_count < 15 && (dbg_count == 0 || changed)) {
+	if(dbg_count < 30 && (dbg_count == 0 || changed)) {
 		dbg_count++;
 		uint8_t found[4] = { 0xff, 0xff, 0xff, 0xff };
 		for(int i = 0; i < 0xfffd; i++) {
