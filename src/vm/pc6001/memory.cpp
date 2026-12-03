@@ -666,7 +666,7 @@ void MEMORY::draw_screen()
 		if(!gfx_mode) {
 			// N60m Text Mode (40x20 or 80x12/20, 8x16 font -> 640x320/400)
 			int cols = w80_mode ? 80 : 40;
-			int rows = w80_mode ? 12 : 20;
+			int rows = w80_mode ? 10 : 20;
 			int char_w = w80_mode ? 1 : 2;
 			const uint8_t* font = CGROM1 + 0x2000;
 
