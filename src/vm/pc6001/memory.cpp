@@ -252,6 +252,16 @@ void MEMORY::update_bank()
 	}
 
 	// Write bank selection (port F2)
+	// PC-6001mkII のポートF2仕様に合わせて修正（暫定で全RAM書き込み許可にして確認）
+	for(int blk = 0; blk < 4; blk++) {
+		int b0 = blk * 2;
+		int b1 = blk * 2 + 1;
+		write_bank[b0] = RAM + b0 * 0x2000;
+		write_bank[b1] = RAM + b1 * 0x2000;
+		write_enable[b0] = true;
+		write_enable[b1] = true;
+	}
+#if 0
 	for(int blk = 0; blk < 4; blk++) {
 		uint8_t wsel = (portF2 >> (blk * 2)) & 0x03;
 		int b0 = blk * 2;
@@ -268,6 +278,7 @@ void MEMORY::update_bank()
 			write_enable[b1] = false;
 		}
 	}
+#endif
 #endif
 }
 
