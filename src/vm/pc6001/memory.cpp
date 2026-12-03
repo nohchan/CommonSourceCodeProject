@@ -11,6 +11,23 @@
 #include "memory.h"
 #include "timer.h"
 
+struct IoLog {
+	uint8_t rw;   // 0:Write, 1:Read
+	uint8_t port;
+	uint8_t data;
+	uint16_t pc;  // 追加: アクセスしたCPUのPC
+};
+static IoLog io90_log[32];
+static int io90_idx = 0;
+
+// メンバ関数にするか、pc を引数で受け取るように変更
+static void record_io90(uint8_t rw, uint8_t port, uint8_t data, uint16_t pc) {
+	io90_log[io90_idx & 31] = { rw, port, data, pc };
+	io90_idx++;
+}
+
+
+
 #define RAM			(MEMORY_BASE + RAM_BASE)
 #define BASICROM	(MEMORY_BASE + BASICROM_BASE)
 #define EXTROM		(MEMORY_BASE + EXTROM_BASE)
@@ -341,6 +358,12 @@ void MEMORY::write_io8(uint32_t addr, uint32_t data)
 	}
 
 	switch(port) {
+	case 0x90:
+	case 0x91:
+	case 0x92:
+	case 0x93:
+		record_io90(0, port, data, d_cpu ? (uint16_t)d_cpu->get_pc() : 0xffff);
+		break;
 	case 0xb0:
 		portB0 = data;
 		if(d_timer) {
@@ -397,8 +420,13 @@ uint32_t MEMORY::read_io8(uint32_t addr)
 
 	switch(port) {
 #if defined(_PC6001MK2)
+	case 0x90:
+	case 0x91:
+	case 0x93:
+		record_io90(1, port, 0xff, d_cpu ? (uint16_t)d_cpu->get_pc() : 0xffff);
+		return 0xff;
 	case 0x92:
-		// 仮のモード2ハンドシェイク応答（INT / IBF / OBF）で起動待ちループを検証
+		record_io90(1, port, 0xa8, d_cpu ? (uint16_t)d_cpu->get_pc() : 0xffff);
 		return 0xa8;
 #endif
 	case 0xb0: return portB0;
@@ -773,7 +801,7 @@ void MEMORY::draw_screen()
 #else
 	static int dbg_count = 0;
 	static uint8_t prev_sig[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
-	uint8_t io92 = (uint8_t)read_io8(0x92);
+	uint8_t io92 = 0xa8;
 	uint8_t cur_sig[6] = { portB0, portC1, portF0, portF1, portF2, io92 };
 	bool changed = false;
 	for(int i = 0; i < 6; i++) {
@@ -794,24 +822,23 @@ void MEMORY::draw_screen()
 				break;
 			}
 		}
-		char buf[2048];
+		uint16_t pc = d_cpu ? (uint16_t)d_cpu->get_pc() : 0xffff;
+		char buf[4096];
 		int pos = snprintf(buf, sizeof(buf),
 			"SNAP #%d\n"
-			"REGS B0=%02X C1=%02X F0=%02X F1=%02X F2=%02X IO92=%02X\n"
-			"HOW  %02X %02X %02X %02X\n",
+			"REGS PC=%04X B0=%02X C1=%02X F0=%02X F1=%02X F2=%02X IO92=%02X\n"
+			"IO90 (cnt=%d):",
 			dbg_count,
-			portB0, portC1, portF0, portF1, portF2, io92,
-			found[0], found[1], found[2], found[3]
+			pc, portB0, portC1, portF0, portF1, portF2, io92,
+			io90_idx
 		);
-		for(int r = 0; r < 13 && pos < (int)sizeof(buf) - 80; r++) {
-			uint16_t addr = (r < 10) ? (uint16_t)(0x1380 + r * 16) : (uint16_t)(0x0e70 + (r - 10) * 16);
-			pos += snprintf(buf + pos, sizeof(buf) - pos, "%04X:", addr);
-			for(int b = 0; b < 16 && pos < (int)sizeof(buf) - 10; b++) {
-				uint8_t val = (r < 10) ? BASICROM[0x1380 + r * 16 + b] : BASICROM[0x0e70 + (r - 10) * 16 + b];
-				pos += snprintf(buf + pos, sizeof(buf) - pos, " %02X", val);
-			}
-			pos += snprintf(buf + pos, sizeof(buf) - pos, "\n");
+		int start = (io90_idx > 32) ? (io90_idx - 32) : 0;
+		for(int i = start; i < io90_idx && pos < (int)sizeof(buf) - 24; i++) {
+			IoLog& e = io90_log[i & 31];
+			pos += snprintf(buf + pos, sizeof(buf) - pos, " %c%02X:%02X@%04X", e.rw ? 'R' : 'W', e.port, e.data, e.pc);
 		}
+		pos += snprintf(buf + pos, sizeof(buf) - pos, "\n");
+
 		FILEIO* dfio = new FILEIO();
 		uint32_t mode = (dbg_count == 1) ? FILEIO_WRITE_BINARY : FILEIO_READ_WRITE_NEW_BINARY;
 		if(dfio->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/mk2_debug.txt"), mode)) {
