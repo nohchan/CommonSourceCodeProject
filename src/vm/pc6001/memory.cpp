@@ -585,11 +585,11 @@ void MEMORY::draw_screen()
 #endif
 
 	if(n60_mode) {
-		// N60 Compatible Mode: portB0=0x04 のとき 0x0000 番地台が VRAM
-		static const uint16_t vram_head_n60[] = { 0x8000, 0xa000, 0x0000, 0x2000 };
+		// N60 Compatible Mode: portB0 の bit2, bit1 で 8KB 単位のページを選択
+		// B0=0xF0 -> 0xC000, B0=0xF2 -> 0xE000, B0=0xF4 -> 0x8000, B0=0xF6 -> 0xA000 (または 0x0000/0x2000)
+		static const uint16_t vram_head_n60_tbl[] = { 0xc000, 0xe000, 0x8000, 0xa000 };
 		int n60_page = (portB0 >> 1) & 3;
-		// N60 Compatible Mode (32x16 text or 256x192 / 128x192 graphics -> scaled to 640x400)
-		uint8_t* vbase = RAM + vram_head_n60[page];
+		uint8_t* vbase = RAM + vram_head_n60_tbl[n60_page];
 		uint8_t mode_attr = vbase[0];
 		bool is_ag = (mode_attr & 0x80) ? true : false;
 		uint8_t css = (mode_attr & 0x02) ? 1 : 0;
