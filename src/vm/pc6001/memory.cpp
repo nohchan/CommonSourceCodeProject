@@ -556,9 +556,9 @@ void MEMORY::draw_screen()
 	bool gfx_mode = (portC1 & 0x04) ? false : true;
 	bool w80_mode = (portC1 & 0x01) ? true : false;
 
-	// VDG6::SetAttrAddr 準拠: bit2を反転して AddrOff (0..3) を作る
-	// portB0=0x04 -> (~4 & 4) | (4 & 2) = 0 -> page = 0 (0x0000)
-	int page = (((~portB0 & 0x04) | (portB0 & 0x02)) >> 1) & 3;
+	// PC-6001mkII N60mモード: portB0 の bit2, bit1 で 16KB 単位のページを選択
+	// B0=0xF0 -> 0 (0x0000), B0=0xF2 -> 1 (0x4000), B0=0xF4 -> 2 (0x8000), B0=0xF6 -> 3 (0xC000)
+	int page = (portB0 >> 1) & 3;
 
 #if defined(_PC6001MK2SR) || defined(_PC6601SR)
 	if(static_cast<VM*>(vm)->sr_mode) {
@@ -740,94 +740,7 @@ void MEMORY::draw_screen()
 			}
 		}
 	}
-#if 0
-	enum { HEX_CNT = 16, HEX_H = 5, REG_CNT = 6, NIB_CNT = 2, FND_CNT = 4 };
-	static const uint8_t hex_font[HEX_CNT][HEX_H] = {
-		{7,5,5,5,7},{2,6,2,2,7},{7,1,7,4,7},{7,1,7,1,7},
-		{5,5,7,1,1},{7,4,7,1,7},{7,4,7,5,7},{7,1,1,1,1},
-		{7,5,7,5,7},{7,5,7,1,7},{7,5,7,5,5},{6,5,6,5,6},
-		{7,4,4,4,7},{6,5,5,5,6},{7,4,7,4,7},{7,4,7,4,4}
-	};
-	scrntype_t white = RGB_COLOR(255, 255, 255);
-// 1行目: portB0, portC1, portF0, portF1, portF2, read_io8(0x92)
-	uint8_t reg[REG_CNT] = { portB0, portC1, portF0, portF1, portF2, (uint8_t)read_io8(0x92) };
-		for(int b = 0; b < REG_CNT; b++) {
-		uint8_t nib[NIB_CNT] = { (uint8_t)((reg[b] >> 4) & 0xf), (uint8_t)(reg[b] & 0xf) };
-		for(int n = 0; n < NIB_CNT; n++) {
-			int ox = 10 + b * 40 + n * 14;
-			for(int py = 0; py < HEX_H; py++) {
-				scrntype_t* d0 = emu->get_screen_buffer(10 + py * 2);
-				scrntype_t* d1 = emu->get_screen_buffer(11 + py * 2);
-				if(!d0 || !d1) continue;
-				for(int px = 0; px < 3; px++) {
-					if(hex_font[nib[n]][py] & (4 >> px)) {
-						d0[ox + px * 2] = d0[ox + px * 2 + 1] = white;
-						d1[ox + px * 2] = d1[ox + px * 2 + 1] = white;
-					}
-				}
-			}
-		}
-	}
-	// 2行目: 全64KB RAMのどこかに "How" (48 6F 77) が書かれているか検索
-	uint8_t found[FND_CNT] = { 0xff, 0xff, 0xff, 0xff };
-	for(int i = 0; i < 0xfffd; i++) {
-		if(RAM[i] == 0x48 && RAM[i + 1] == 0x6f && RAM[i + 2] == 0x77) {
-			int idx = 0;
-			found[idx++] = (uint8_t)((i >> 8) & 0xff);
-			found[idx++] = (uint8_t)(i & 0xff);
-			found[idx++] = RAM[i + 3];
-			found[idx++] = RAM[i + 4];
-			break;
-		}
-	}
-	for(int b = 0; b < FND_CNT; b++) {
-		uint8_t nib[NIB_CNT] = { (uint8_t)((found[b] >> 4) & 0xf), (uint8_t)(found[b] & 0xf) };
-		for(int n = 0; n < NIB_CNT; n++) {
-			int ox = 10 + b * 40 + n * 14;
-			for(int py = 0; py < HEX_H; py++) {
-				scrntype_t* d0 = emu->get_screen_buffer(30 + py * 2);
-				scrntype_t* d1 = emu->get_screen_buffer(31 + py * 2);
-				if(!d0 || !d1) continue;
-				for(int px = 0; px < 3; px++) {
-					if(hex_font[nib[n]][py] & (4 >> px)) {
-						d0[ox + px * 2] = d0[ox + px * 2 + 1] = white;
-						d1[ox + px * 2] = d1[ox + px * 2 + 1] = white;
-					}
-				}
-			}
-		}
-	}
-// 3行目〜15行目: 13行 × 16バイト = 計208バイト一括ダンプ
-	//  0〜 9行目 (y= 50..230): BASICROM[0x1380..0x141F] (0x138A / 0x13ED / 0x140C 周辺)
-	// 10〜12行目 (y=250..290): BASICROM[0x0E70..0x0E9F] (0x0E7E 周辺)
-	enum { DUMP_COLS = 16, DUMP_ROWS = 13 };
-	for(int r = 0; r < DUMP_ROWS; r++) {
-		int sy_base = 50 + r * 20;
-		for(int b = 0; b < DUMP_COLS; b++) {
-			uint8_t val = 0;
-			if(r < 10) {
-				val = BASICROM[0x1380 + r * 16 + b];
-			} else {
-				val = BASICROM[0x0e70 + (r - 10) * 16 + b];
-			}
-			uint8_t nib[NIB_CNT] = { (uint8_t)((val >> 4) & 0xf), (uint8_t)(val & 0xf) };
-			for(int n = 0; n < NIB_CNT; n++) {
-				int ox = 4 + b * 38 + n * 12;
-				for(int py = 0; py < HEX_H; py++) {
-					scrntype_t* d0 = emu->get_screen_buffer(sy_base + py * 2);
-					scrntype_t* d1 = emu->get_screen_buffer(sy_base + py * 2 + 1);
-					if(!d0 || !d1) continue;
-					for(int px = 0; px < 3; px++) {
-						if(hex_font[nib[n]][py] & (4 >> px)) {
-							d0[ox + px * 2] = d0[ox + px * 2 + 1] = white;
-							d1[ox + px * 2] = d1[ox + px * 2 + 1] = white;
-						}
-					}
-				}
-			}
-		}
-	}
-#else
+#if 1
 	static int dbg_count = 0;
 	static uint8_t prev_sig[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
 	uint8_t io92 = 0xa8;
