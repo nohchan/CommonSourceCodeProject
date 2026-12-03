@@ -16,6 +16,7 @@
 #include "../datarec.h"
 #include "../i8255.h"
 #include "../mcs48.h"
+#include "../z80.h"
 
 #define EVENT_PLAY		0
 #define EVENT_STOP		1
@@ -356,8 +357,10 @@ void SUB::event_callback(int event_id, int err)
 			return;
 		}
 
-		if(n60_mode) {
-			// N60モード (初代PC-6001 / mkII以降のモード5): IM 1 のためベクタ→データの2バイト送信
+		// メインCPU(Z80)が IM 1 なら2バイト送信(ベクタ→データ)、IM 2 なら1バイト送信(データのみ)
+		bool is_im1 = (d_cpu && ((Z80 *)d_cpu)->get_im() == 1);
+		if(is_im1) {
+			// IM 1 (初代PC-6001 / mkII以降のN60-BASIC移行後): ベクタ→データの2バイト送信
 			if(sub_step == STEP_INTCHK) {
 				if(cpu_status == SS_IDLE && intr_flag != 0) {
 					if(intr_flag & IR_JOY)       cpu_status = SS_JOY;
