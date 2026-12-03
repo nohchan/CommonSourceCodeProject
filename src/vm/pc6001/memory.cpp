@@ -661,7 +661,7 @@ void MEMORY::draw_screen()
 		// N60m (mk2) Mode
 		// B0=0x04 (bit7=0) のモード選択画面は 0x0000 ページ、
 		// B0=0xF0..0xF6 (bit7=1) の N60m BASIC 画面は 0x8000 ページ（B0のbit1で 0x8000 / 0xC000 切替、ただしB0=F4/F6は0x8000）
-		uint16_t mk2_base = (portB0 & 0x80) ? 0x8000 : vram_head_mk2[page];
+		uint16_t mk2_base = (portB0 & 0x80) ? ((portB0 & 0x02) ? 0xc000 : 0x8000) : vram_head_mk2[page];
 		uint8_t* vbase = RAM + mk2_base;
 		if(!gfx_mode) {
 			// N60m Text Mode (40x20 or 80x20, 8x16 font -> 640x320/400)
