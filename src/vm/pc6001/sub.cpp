@@ -66,7 +66,7 @@ static bool cmt_ack_pending = false;
 
 static void log_sub_io(const char* dir, uint8_t port, uint8_t val, uint16_t pc, int im, int ptr, int total_size) {
 	static int cnt = 0;
-	if(ptr < 30638 || cnt >= 60) return;
+	if(ptr < 30640 || cnt >= 120) return;
 	
 	cnt++;
 	FILEIO* f = new FILEIO();
@@ -245,18 +245,9 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 				cpu_status = SS_IDLE;
 			} else {
 				switch(comm) {
-				case 0x06: // STICK, STRIG
-					{
-						uint8_t joy = 0x00;
-						if(key_stat[0x20] || key_stat['Z']) joy |= 0x80;
-						if(key_stat[0x10] || key_stat['X']) joy |= (0x40 | 0x02 | 0x01);
-						if(key_stat[0x25]) joy |= 0x20;
-						if(key_stat[0x27]) joy |= 0x10;
-						if(key_stat[0x28]) joy |= 0x08;
-						if(key_stat[0x26]) joy |= 0x04;
-						write_pio_ext(joy);
-						sub_intr_vec = 0x16; // ジョイスティック応答ベクタは 0x16
-						d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
+				case 0x06: // STICK, STRIG (PC6001VX cpus.cpp ReqJoyIntr 準拠)
+					if(!(intr_flag & IR_JOY)) {
+						intr_flag |= IR_JOY;
 					}
 					break;
 				case 0x0c: // サブCPU初期化 / ファンクションキー設定 (応答なし)
@@ -266,13 +257,19 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 				case 0x19: // CMT(LOAD) OPEN
 					cmt_status = LOADOPEN;
 					cmt_ack_pending = false;
+					intr_flag &= ~IR_CMTR;
 					d_drec->write_signal(SIG_DATAREC_REMOTE, 1, 1);
-					if(play && play_ptr < play_size) {
+					if(play && play_size > 0) {
 						if(cmt_event_id != -1) cancel_event(this, cmt_event_id);
 						register_event(this, EVENT_CMT, 1000000.0 / (baud / 10.0), true, &cmt_event_id);
 					}
 					break;
 				case 0x1a: // CMT(LOAD) CLOSE
+					// Z80がまだ受け取っていない先読み1バイトがあればポインタを戻す
+					if((intr_flag & IR_CMTR) && play_ptr > 0) {
+						play_ptr--;
+					}
+					intr_flag &= ~IR_CMTR;
 					cmt_status = CMTCLOSE;
 					cmt_ack_pending = false;
 					d_drec->write_signal(SIG_DATAREC_REMOTE, 0, 0);
