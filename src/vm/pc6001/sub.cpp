@@ -66,7 +66,7 @@ static bool cmt_ack_pending = false;
 
 static void log_sub_io(const char* dir, uint8_t port, uint8_t val, uint16_t pc, int im, int ptr, int total_size) {
 	static int cnt = 0;
-	if(ptr < 30640 || cnt >= 120) return;
+	if(ptr < 790 || cnt >= 120) return;
 	
 	cnt++;
 	FILEIO* f = new FILEIO();
