@@ -64,7 +64,7 @@ static uint8_t sub_intr_vec = 0x02;
 
 static void log_sub_io(const char* dir, uint8_t port, uint8_t val, uint16_t pc, int im, int ptr, int total_size) {
 	static int cnt = 0;
-	if(ptr < 30600 || cnt >= 200) return;
+	if(ptr < 30640 || cnt >= 200) return;
 	
 	cnt++;
 	FILEIO* f = new FILEIO();
