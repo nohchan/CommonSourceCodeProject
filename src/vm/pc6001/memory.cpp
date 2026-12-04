@@ -668,7 +668,10 @@ void MEMORY::draw_screen()
 		uint8_t css3 = (portC0 >> 2) & 1;
 
 		// B0=0x04 (bit7=0) -> 0x0000, B0=0xF0/0xF4 (bit7=1, bit1=0) -> 0x8000, B0=0xF2/0xF6 (bit7=1, bit1=1) -> 0xC000
-		uint16_t attr_base = (portB0 & 0x80) ? ((portB0 & 0x02) ? 0xc000 : 0x8000) : 0x0000;
+		uint16_t attr_base = (((~portB0 & 0x04) | (portB0 & 0x02)) << 13) & 0xffff;
+		if((portB0 & 0x80) && attr_base == 0x0000) {
+			attr_base = 0x8000;
+		}
 
 		static const uint8_t col_cg2[2][16] = {
 			{  0,  4,  1,  5,  2,  6,  3,  7,  8, 12,  9, 13, 10, 14, 11, 15 },
