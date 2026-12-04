@@ -432,6 +432,26 @@ void MEMORY::write_io8(uint32_t addr, uint32_t data)
 	case 0xf0:
 		portF0 = data;
 		update_bank();
+		if(data == 0xdd && d_cpu && d_cpu->get_pc() >= 0xf800) {
+			static int f0_cnt = 0;
+			if(f0_cnt < 5) {
+				f0_cnt++;
+				FILEIO* f = new FILEIO();
+				if(f->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/boot_jump.txt"),
+				            (f0_cnt == 1) ? FILEIO_WRITE_BINARY : FILEIO_READ_WRITE_BINARY)) {
+					if(f0_cnt > 1) f->Fseek(0, FILEIO_SEEK_END);
+					char line[512];
+					int pos = snprintf(line, sizeof(line), "#%d PC=%04X RAM[0000..001F]:", f0_cnt, (uint16_t)d_cpu->get_pc());
+					for(int i = 0; i < 32; i++) pos += snprintf(line + pos, sizeof(line) - pos, " %02X", RAM[i]);
+					pos += snprintf(line + pos, sizeof(line) - pos, "\nRAM[F900..F9BF]:");
+					for(int i = 0xf900; i < 0xf9c0; i++) pos += snprintf(line + pos, sizeof(line) - pos, " %02X", RAM[i]);
+					pos += snprintf(line + pos, sizeof(line) - pos, "\n");
+					f->Fwrite(line, strlen(line), 1);
+					f->Fclose();
+				}
+				delete f;
+			}
+		}
 		break;
 	case 0xf1:
 		portF1 = data;
