@@ -324,6 +324,17 @@ void VM::reset()
 		pio_fdd->write_signal(SIG_I8255_PORT_C, 0, 0xff);
 		pio_pc80s31k->write_signal(SIG_I8255_PORT_C, 0, 0xff);
 	}
+#if !defined(_PC6601) && !defined(_PC6601SR)
+	// フロッピーディスクが挿入されていないときはポート0xD0-0xD3を未接続(0xFF)にしてフリーエリアを最大確保
+	if(!is_floppy_disk_inserted(0) && !is_floppy_disk_inserted(1)) {
+		io->set_iovalue_range_r(0xd0, 0xd3, 0xff);
+	} else if(support_pc80s31k) {
+		io->set_iomap_range_rw(0xd0, 0xd2, pio_fdd);
+		io->set_iomap_single_w(0xd3, pio_fdd);
+	} else {
+		io->set_iomap_range_rw(0xd0, 0xd3, pc6031);
+	}
+#endif
 }
 
 void VM::run()
@@ -473,8 +484,15 @@ void VM::open_floppy_disk(int drv, const _TCHAR* file_path, int bank)
 #endif
 	if(support_pc80s31k) {
 		fdc_pc80s31k->open_disk(drv, file_path, bank);
+#if !defined(_PC6601) && !defined(_PC6601SR)
+		io->set_iomap_range_rw(0xd0, 0xd2, pio_fdd);
+		io->set_iomap_single_w(0xd3, pio_fdd);
+#endif
 	} else {
 		pc6031->open_disk(drv, file_path, bank);
+#if !defined(_PC6601) && !defined(_PC6601SR)
+		io->set_iomap_range_rw(0xd0, 0xd3, pc6031);
+#endif
 	}
 }
 
@@ -493,6 +511,11 @@ void VM::close_floppy_disk(int drv)
 	} else {
 		pc6031->close_disk(drv);
 	}
+#if !defined(_PC6601) && !defined(_PC6601SR)
+	if(!is_floppy_disk_inserted(0) && !is_floppy_disk_inserted(1)) {
+		io->set_iovalue_range_r(0xd0, 0xd3, 0xff);
+	}
+#endif
 }
 
 bool VM::is_floppy_disk_inserted(int drv)
