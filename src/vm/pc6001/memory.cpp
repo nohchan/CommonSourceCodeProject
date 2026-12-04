@@ -439,6 +439,16 @@ uint32_t MEMORY::read_io8(uint32_t addr)
 	if(port >= 0x40 && port <= 0x4f) return port40[port & 0x0f];
 	if(port >= 0x60 && port <= 0x6f) return port60[port & 0x0f];
 
+		// ▼▼▼ ここを追加 ▼▼▼
+#if defined(USE_FLOPPY_DISK)
+	if(port >= 0xd0 && port <= 0xdf) {
+		if(emu && !emu->is_floppy_disk_inserted(0) && !emu->is_floppy_disk_inserted(1)) {
+			return 0x00;
+		}
+	}
+#endif
+	// ▲▲▲ ここまで追加 ▲▲▲
+	
 	switch(port) {
 #if defined(_PC6001MK2)
 	case 0x90:
