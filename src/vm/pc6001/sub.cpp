@@ -266,7 +266,7 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 					break;
 				case 0x1a: // CMT(LOAD) CLOSE
 					// Z80がまだ受け取っていない先読み1バイトがあればポインタを戻す
-					if((intr_flag & IR_CMTR) && play_ptr > 0) {
+					if(((intr_flag & IR_CMTR) || cmt_ack_pending) && play_ptr > 0) {
 						play_ptr--;
 					}
 					intr_flag &= ~IR_CMTR;
@@ -355,9 +355,20 @@ void SUB::event_callback(int event_id, int err)
 			if(play_ptr >= play_size) {
 				play_ptr = 0; // PC6001VX (cP6T::ReadOne) 準拠: 終端で先頭に巻き戻し
 			}
-			intr_flag |= IR_CMTR;
-			cmt_data = play_buf[play_ptr++];
-			cmt_ack_pending = true;
+			uint8_t byte_data = play_buf[play_ptr++];
+			bool is_im1 = (d_cpu && ((Z80 *)d_cpu)->get_im() == 1);
+			if(is_im1) {
+				intr_flag |= IR_CMTR;
+				cmt_data = byte_data;
+				cmt_ack_pending = true;
+			} else {
+				// IM 2: 2段階タイマーを経由せず直接8255へセットして割り込み通知（1バイトのズレも防止）
+				cmt_data = byte_data;
+				cmt_ack_pending = true;
+				sub_intr_vec = IVEC_CMT_R;
+				write_pio_ext(cmt_data);
+				d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
+			}
 		}
 	} else if(event_id == EVENT_SUB_STEP) {
 		// IBF (bit 5 = 0x20) が立っている間は、Z80がまだ前のデータをIN A,(0x90)で読んでいないので待つ
