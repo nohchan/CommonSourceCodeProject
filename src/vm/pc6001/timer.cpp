@@ -185,7 +185,8 @@ uint32_t TIMER::get_intr_ack()
 		for(int i = 0, bit = 1; i < 8; i++, bit <<= 1) {
 			if(NewIRQ & bit) {
 				if(portFB & bit) {
-					IRQ = NewIRQ = 0;
+					IRQ &= ~bit;
+					update_intr();
 					return sr_vectors[i];
 				}
 				break;
@@ -194,7 +195,8 @@ uint32_t TIMER::get_intr_ack()
 	}
 #endif
 	if(NewIRQ & 0x01) {		// Sub-CPU
-		IRQ = NewIRQ = 0;
+		IRQ &= ~0x01;
+		update_intr();
 #ifndef _PC6001
 		uint32_t sub_vec = d_sub->get_intr_ack();
 		if(sub_vec != 0xff) {
@@ -208,7 +210,8 @@ uint32_t TIMER::get_intr_ack()
 	}
 #ifndef _PC6001
 	else if(NewIRQ & 0x02) {	// Joystick
-		IRQ = NewIRQ = 0;
+		IRQ &= ~0x02;
+		update_intr();
 		if(portF3 & 0x10) {
 			return portF5;
 		}
@@ -216,7 +219,8 @@ uint32_t TIMER::get_intr_ack()
 	}
 #endif
 	else if(NewIRQ & 0x04) {	// Timer
-		IRQ = NewIRQ = 0;
+		IRQ &= ~0x04;
+		update_intr();
 #ifndef _PC6001
 		return portF7;
 #else
@@ -225,24 +229,27 @@ uint32_t TIMER::get_intr_ack()
 	}
 #ifndef _PC6001
 	else if(NewIRQ & 0x08) {	// Voice
-		IRQ = NewIRQ = 0;
+		IRQ &= ~0x08;
+		update_intr();
 		return 0x20;
 	}
 	else if(NewIRQ & 0x10) {	// VRTC
-		IRQ = NewIRQ = 0;
+		IRQ &= ~0x10;
+		update_intr();
 		return 0x22;
 	}
 	else if(NewIRQ & 0x20) {	// RS-232C
-		IRQ = NewIRQ = 0;
+		IRQ &= ~0x20;
+		update_intr();
 		return 0x04;
 	}
 	else if(NewIRQ & 0x40) {	// Printer
-		IRQ = NewIRQ = 0;
-//		return 0x00;
+		IRQ &= ~0x40;
+		update_intr();
 	}
 	else if(NewIRQ & 0x80) {	// Ext Int
-		IRQ = NewIRQ = 0;
-//		return 0x00;
+		IRQ &= ~0x80;
+		update_intr();
 	}
 #endif
 	return 0x06;	// dummy
