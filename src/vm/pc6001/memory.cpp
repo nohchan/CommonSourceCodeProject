@@ -779,7 +779,7 @@ void MEMORY::draw_screen()
 			prev_sig[i] = cur_sig[i];
 		}
 	}
-	if(dbg_count < 30 && (dbg_count == 0 || changed)) {
+	if(dbg_count < 50 && (dbg_count == 0 || changed)) {
 		dbg_count++;
 		uint8_t found[4] = { 0xff, 0xff, 0xff, 0xff };
 		for(int i = 0; i < 0xfffd; i++) {
