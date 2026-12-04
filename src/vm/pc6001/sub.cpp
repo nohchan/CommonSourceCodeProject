@@ -66,14 +66,14 @@ static bool cmt_ack_pending = false;
 
 static void log_sub_io(const char* dir, uint8_t port, uint8_t val, uint16_t pc, int im, int ptr, int total_size) {
 	static int cnt = 0;
-	if(ptr < 30640 || cnt >= 200) return;
+	if(ptr < 30638 || cnt >= 60) return;
 	
 	cnt++;
 	FILEIO* f = new FILEIO();
 	if(f->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/sub_end_debug.txt"),
 	            (cnt == 1) ? FILEIO_WRITE_BINARY : FILEIO_READ_WRITE_BINARY)) {
 		if(cnt > 1) f->Fseek(0, FILEIO_SEEK_END);
-		char line[128];
+		char line[256];
 		snprintf(line, sizeof(line), "#%03d ptr=%d/%d %s port=%02X val=%02X PC=%04X IM=%d\n",
 		         cnt, ptr, total_size, dir, port, val, pc, im);
 		f->Fwrite(line, strlen(line), 1);
@@ -300,6 +300,7 @@ uint32_t SUB::read_io8(uint32_t addr)
 {
 	if((addr & 0xf0) == 0x90) {
 		uint32_t val = d_pio->read_io8(addr);
+		log_sub_io("R", addr & 0xff, val & 0xff, d_cpu ? (uint16_t)d_cpu->get_pc() : 0xffff, d_cpu ? ((Z80 *)d_cpu)->get_im() : -1, play_ptr, play_size);
 		if((addr & 0xff) == 0x90) {
 			// Z80がPort Aからデータを読み取ったのでロック解除
 			cmt_ack_pending = false;
