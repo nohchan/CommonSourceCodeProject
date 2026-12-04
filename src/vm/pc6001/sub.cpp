@@ -355,27 +355,65 @@ void SUB::event_callback(int event_id, int err)
 			cmt_event_id = -1;
 		}
 	} else if(event_id == EVENT_SUB_STEP) {
-		// PC6001VX (cpus.cpp: EID_INTCHK) 完全準拠
+		// IBF (bit 5 = 0x20) が立っている間は、Z80がまだ前のデータをIN A,(0x90)で読んでいないので待つ
+		bool ibf = ((d_pio->read_signal(SIG_I8255_PORT_C) & 0x20) != 0);
+		if(ibf) {
+			return;
+		}
+
 		if(cpu_status == SS_IDLE && intr_flag != 0) {
-			double wait_us = 4.0; // WAIT_DATA (15 states @ 4MHz ≒ 3.75us)
-			if(intr_flag & IR_JOY) {
-				cpu_status = SS_JOY;
-				wait_us += 2310.0; // WAIT_JOY (9225 states @ 4MHz ≒ 2306us)
-			} else if(intr_flag & IR_CMTR) {
-				cpu_status = SS_CMTR;
-			} else if(intr_flag & IR_KEY2) {
-				cpu_status = SS_KEY2;
-			} else if(intr_flag & IR_KEY3) {
-				cpu_status = SS_KEY3;
-			}
-			if(cpu_status != SS_IDLE) {
-				sub_step = STEP_VECTOR;
-				register_event(this, EVENT_SUB_DATA, wait_us, false, NULL);
+			bool is_im1 = (d_cpu && ((Z80 *)d_cpu)->get_im() == 1);
+			if(is_im1) {
+				// IM 1 (初代PC-6001 / N60モード / ゲームのカスタムローダ): ベクタ→4us後にデータの2バイト送信
+				double wait_us = 4.0;
+				if(intr_flag & IR_JOY) {
+					cpu_status = SS_JOY;
+					wait_us += 2310.0;
+				} else if(intr_flag & IR_CMTR) {
+					cpu_status = SS_CMTR;
+				} else if(intr_flag & IR_KEY2) {
+					cpu_status = SS_KEY2;
+				} else if(intr_flag & IR_KEY3) {
+					cpu_status = SS_KEY3;
+				}
+				if(cpu_status != SS_IDLE) {
+					sub_step = STEP_VECTOR;
+					register_event(this, EVENT_SUB_DATA, wait_us, false, NULL);
+				}
+			} else {
+				// IM 2 (N60mモード システムROM): ハードウェアINTAでベクタを渡すためデータ本体のみ1バイト送信
+				if(intr_flag & IR_JOY) {
+					uint8_t joy = 0x00;
+					if(key_stat[0x20] || key_stat['Z']) joy |= 0x80;
+					if(key_stat[0x10] || key_stat['X']) joy |= (0x40 | 0x02 | 0x01);
+					if(key_stat[0x25]) joy |= 0x20;
+					if(key_stat[0x27]) joy |= 0x10;
+					if(key_stat[0x28]) joy |= 0x08;
+					if(key_stat[0x26]) joy |= 0x04;
+					sub_intr_vec = 0x16;
+					write_pio_ext(joy);
+					d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
+					intr_flag &= ~IR_JOY;
+				} else if(intr_flag & IR_CMTR) {
+					sub_intr_vec = IVEC_CMT_R;
+					write_pio_ext(cmt_data);
+					d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
+					intr_flag &= ~IR_CMTR;
+				} else if(intr_flag & IR_KEY2) {
+					sub_intr_vec = IVEC_KEY2;
+					write_pio_ext(key_code);
+					d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
+					intr_flag &= ~IR_KEY2;
+				} else if(intr_flag & IR_KEY3) {
+					sub_intr_vec = IVEC_KEY3;
+					write_pio_ext(key_code);
+					d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
+					intr_flag &= ~IR_KEY3;
+				}
 			}
 		}
 	} else if(event_id == EVENT_SUB_DATA) {
-		// PC6001VX (cpus.cpp: EID_VECTOR / EID_DATA) 完全準拠
-		// T0=IBF=H (8255のバッファが空いていなければリトライ)
+		// IM 1 用の2段階送信 (OutVector -> 4us待機 -> OutData)
 		bool ibf = ((d_pio->read_signal(SIG_I8255_PORT_C) & 0x20) != 0);
 		if(ibf) {
 			register_event(this, EVENT_SUB_DATA, 4.0, false, NULL);
@@ -417,10 +455,10 @@ void SUB::event_callback(int event_id, int err)
 				write_pio_ext(joy);
 				intr_flag &= ~IR_JOY;
 			}
-			// cpus.cpp 422-425行目準拠: 割込み処理終了 ＆ 割込み要求キャンセル
 			cpu_status = SS_IDLE;
 			sub_step = STEP_INTCHK;
-			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
+			// 2バイト目もZ80に割り込み通知する（Z80がIN A,(0x90)すると0x00に戻る）
+			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
 		}
 	}
 }
