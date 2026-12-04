@@ -65,7 +65,7 @@ static uint8_t sub_intr_vec = 0x02;
 static void log_sub_io(const char* dir, uint8_t port, uint8_t val, uint16_t pc, int im, int ptr) {
 	static bool boot_started = false;
 	static int cnt = 0;
-	if(pc >= 0x8000) boot_started = true;
+	if(pc >= 0x4000) boot_started = true;
 	if(!boot_started || cnt >= 400) return;
 	
 	cnt++;
