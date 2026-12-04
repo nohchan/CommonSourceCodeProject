@@ -432,7 +432,7 @@ void MEMORY::write_io8(uint32_t addr, uint32_t data)
 	case 0xf0:
 		portF0 = data;
 		update_bank();
-		if(data == 0xdd && d_cpu && d_cpu->get_pc() >= 0xf800) {
+		if(data == 0xdd && d_cpu && d_cpu->get_pc() >= 0xf800 && d_cpu->get_pc() < 0xfe00) {
 			static int f0_cnt = 0;
 			if(f0_cnt < 5) {
 				f0_cnt++;
