@@ -256,6 +256,11 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 					break;
 				case 0x19: // CMT(LOAD) OPEN
 					cmt_status = LOADOPEN;
+					intr_flag &= ~IR_CMTR;
+					if(cpu_status == SS_CMTR) {
+						cpu_status = SS_IDLE;
+						sub_step = STEP_INTCHK;
+					}
 					d_drec->write_signal(SIG_DATAREC_REMOTE, 1, 1);
 					if(play && play_ptr < play_size) {
 						if(cmt_event_id != -1) cancel_event(this, cmt_event_id);
@@ -264,6 +269,11 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 					break;
 				case 0x1a: // CMT(LOAD) CLOSE
 					cmt_status = CMTCLOSE;
+					intr_flag &= ~IR_CMTR;
+					if(cpu_status == SS_CMTR) {
+						cpu_status = SS_IDLE;
+						sub_step = STEP_INTCHK;
+					}
 					d_drec->write_signal(SIG_DATAREC_REMOTE, 0, 0);
 					if(cmt_event_id != -1) {
 						cancel_event(this, cmt_event_id);
@@ -341,9 +351,9 @@ void SUB::event_callback(int event_id, int err)
 	} else if(event_id == EVENT_STOP) {
 		d_drec->write_signal(SIG_DATAREC_REMOTE, 0, 0);
 	} else if(event_id == EVENT_CMT) {
-		// PC6001V の IsCmtIntrReady() 相当: アイドル状態・LOADOPEN・IBF=0 のときだけ次をセット
+		// PC6001V の IsCmtIntrReady() 相当: アイドル状態・STEP_INTCHK・LOADOPEN・IBF=0 のときだけ次をセット
 		bool ibf = ((d_pio->read_signal(SIG_I8255_PORT_C) & 0x20) != 0);
-		if(play && play_ptr < play_size && cpu_status == SS_IDLE && cmt_status == LOADOPEN && !(intr_flag & IR_CMTR) && !ibf) {
+		if(play && play_ptr < play_size && cpu_status == SS_IDLE && sub_step == STEP_INTCHK && cmt_status == LOADOPEN && !(intr_flag & IR_CMTR) && !ibf) {
 			intr_flag |= IR_CMTR;
 			cmt_data = play_buf[play_ptr++];
 		} else if(play_ptr >= play_size && cmt_event_id != -1) {
