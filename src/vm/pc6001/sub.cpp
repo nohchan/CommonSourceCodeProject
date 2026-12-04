@@ -490,6 +490,27 @@ bool SUB::play_tape(const _TCHAR* file_path)
 			play_size = fsize;
 			play_ptr = 0;
 
+			// ★ここから一時追加
+			FILEIO* df = new FILEIO();
+			if(df->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/cas_dump.txt"), FILEIO_WRITE_BINARY)) {
+				char line[128];
+				snprintf(line, sizeof(line), "SIZE=%d\nHEAD (0..1023):\n", fsize);
+				df->Fwrite(line, strlen(line), 1);
+				for(int i = 0; i < 1024 && i < fsize; i++) {
+					snprintf(line, sizeof(line), "%02X%s", play_buf[i], ((i & 15) == 15) ? "\n" : " ");
+					df->Fwrite(line, strlen(line), 1);
+				}
+				snprintf(line, sizeof(line), "\nTAIL (last 64):\n");
+				df->Fwrite(line, strlen(line), 1);
+				for(int i = (fsize > 64 ? fsize - 64 : 0); i < fsize; i++) {
+					snprintf(line, sizeof(line), "%02X%s", play_buf[i], ((i & 15) == 15) ? "\n" : " ");
+					df->Fwrite(line, strlen(line), 1);
+				}
+				df->Fclose();
+			}
+			delete df;
+			// ★ここまで一時追加
+
 			// P6T format check (strip footer metadata if present)
 			if(check_file_extension(file_path, _T(".p6t")) && fsize >= 4) {
 				uint32_t data_len = play_buf[fsize - 4] | (play_buf[fsize - 3] << 8) |
