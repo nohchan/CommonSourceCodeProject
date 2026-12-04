@@ -17,6 +17,7 @@
 #include "../i8255.h"
 #include "../mcs48.h"
 #include "../z80.h"
+#include "memory.h"
 
 #define EVENT_PLAY		0
 #define EVENT_STOP		1
@@ -272,6 +273,31 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 						cancel_event(this, cmt_event_id);
 						cmt_event_id = -1;
 					}
+					if(play_ptr >= 30600 && d_cpu) {
+						static bool dumped = false;
+						if(!dumped) {
+							dumped = true;
+							Z80* z = (Z80*)d_cpu;
+							FILEIO* df = new FILEIO();
+							if(df->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/boot_diag.txt"), FILEIO_WRITE_BINARY)) {
+								char line[256];
+								snprintf(line, sizeof(line), "ptr=%d PC=%04X SP=%04X AF=%04X BC=%04X DE=%04X HL=%04X\n",
+								         play_ptr, z->get_pc(), z->get_sp(), z->get_af(), z->get_bc(), z->get_de(), z->get_hl());
+								df->Fwrite(line, strlen(line), 1);
+								// ワーク領域 F880..F99F と 0000..003F をダンプ
+								DEVICE* mem = z->get_context_mem();
+								if(mem) {
+									df->Fwrite("MEM F880..F99F:\n", 16, 1);
+									for(int a = 0xf880; a <= 0xf99f; a++) {
+										snprintf(line, sizeof(line), "%02X%s", mem->read_data8(a), ((a & 15) == 15) ? "\n" : " ");
+										df->Fwrite(line, strlen(line), 1);
+									}
+								}
+								df->Fclose();
+							}
+							delete df;
+						}
+					}
 					break;
 				case 0x1d:
 				case 0x3d:
@@ -489,34 +515,6 @@ bool SUB::play_tape(const _TCHAR* file_path)
 			pfio->Fread(play_buf, fsize, 1);
 			play_size = fsize;
 			play_ptr = 0;
-
-			// 一部の変換済み .cas ファイル末尾に混入するブロック区切りゴミバイトを補正
-			if(fsize == 30669 && play_buf[30640] == 0x86 && play_buf[30641] == 0x81 && play_buf[30642] == 0x74) {
-				play_buf[30640] = 0x00;
-				play_buf[30641] = 0x00;
-				play_buf[30642] = 0x00;
-			}
-
-			// ★ここから一時追加
-			FILEIO* df = new FILEIO();
-			if(df->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/cas_dump.txt"), FILEIO_WRITE_BINARY)) {
-				char line[128];
-				snprintf(line, sizeof(line), "SIZE=%d\nHEAD (0..1023):\n", fsize);
-				df->Fwrite(line, strlen(line), 1);
-				for(int i = 0; i < 1024 && i < fsize; i++) {
-					snprintf(line, sizeof(line), "%02X%s", play_buf[i], ((i & 15) == 15) ? "\n" : " ");
-					df->Fwrite(line, strlen(line), 1);
-				}
-				snprintf(line, sizeof(line), "\nTAIL (last 64):\n");
-				df->Fwrite(line, strlen(line), 1);
-				for(int i = (fsize > 64 ? fsize - 64 : 0); i < fsize; i++) {
-					snprintf(line, sizeof(line), "%02X%s", play_buf[i], ((i & 15) == 15) ? "\n" : " ");
-					df->Fwrite(line, strlen(line), 1);
-				}
-				df->Fclose();
-			}
-			delete df;
-			// ★ここまで一時追加
 
 			// P6T format check (strip footer metadata if present)
 			if(check_file_extension(file_path, _T(".p6t")) && fsize >= 4) {
