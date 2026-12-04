@@ -265,6 +265,18 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 					}
 					break;
 				case 0x1a: // CMT(LOAD) CLOSE
+					if(play_ptr > 30000 && d_cpu) {
+						_TCHAR rbuf[512] = {0};
+						d_cpu->get_debug_regs_info(rbuf, 512);
+						FILEIO* f = new FILEIO();
+						if(f->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/fail_regs.txt"), FILEIO_WRITE_BINARY)) {
+							char out[600];
+							snprintf(out, sizeof(out), "ptr=%d/%d\n%s\n", play_ptr, play_size, (const char*)rbuf);
+							f->Fwrite(out, strlen(out), 1);
+							f->Fclose();
+						}
+						delete f;
+					}
 					// Z80がまだ受け取っていない先読み1バイトがあればポインタを戻す
 					if(((intr_flag & IR_CMTR) || cmt_ack_pending) && play_ptr > 0) {
 						play_ptr--;
