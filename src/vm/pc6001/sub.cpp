@@ -63,17 +63,12 @@ enum {
 static uint8_t sub_intr_vec = 0x02;
 
 static void log_sub_io(const char* dir, uint8_t port, uint8_t val, uint16_t pc, int im, int ptr) {
-	static int open_cnt = 0;
 	static int cnt = 0;
-	if(dir[0] == 'W' && port == 0x90 && val == 0x19) {
-		open_cnt++;
-	}
-	// 2回目のCMT OPEN（ブートローダによるGAME読み込み開始）以降から記録！
-	if((open_cnt < 2 && pc < 0x4000) || cnt >= 400) return;
+	if(ptr < 650 || cnt >= 400) return;
 	
 	cnt++;
 	FILEIO* f = new FILEIO();
-	if(f->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/sub_cmt_debug3.txt"),
+	if(f->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/sub_cmt_debug4.txt"),
 	            (cnt == 1) ? FILEIO_WRITE_BINARY : FILEIO_READ_WRITE_BINARY)) {
 		if(cnt > 1) f->Fseek(0, FILEIO_SEEK_END);
 		char line[128];
