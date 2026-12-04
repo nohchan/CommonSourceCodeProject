@@ -62,19 +62,18 @@ enum {
 
 static uint8_t sub_intr_vec = 0x02;
 
-static void log_sub_io(const char* dir, uint8_t port, uint8_t val, uint16_t pc, int im, int ptr) {
+static void log_sub_io(const char* dir, uint8_t port, uint8_t val, uint16_t pc, int im, int ptr, int total_size) {
 	static int cnt = 0;
-	// コマンド送信（port 0x90 への書き込み）だけをテープ最初から最後まで全部記録！
-	if(!(dir[0] == 'W' && port == 0x90) || cnt >= 200) return;
+	if(ptr < 30600 || cnt >= 200) return;
 	
 	cnt++;
 	FILEIO* f = new FILEIO();
-	if(f->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/sub_cmd_all.txt"),
+	if(f->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/sub_end_debug.txt"),
 	            (cnt == 1) ? FILEIO_WRITE_BINARY : FILEIO_READ_WRITE_BINARY)) {
 		if(cnt > 1) f->Fseek(0, FILEIO_SEEK_END);
 		char line[128];
-		snprintf(line, sizeof(line), "#%03d ptr=%d W port=90 val=%02X PC=%04X IM=%d\n",
-		         cnt, ptr, val, pc, im);
+		snprintf(line, sizeof(line), "#%03d ptr=%d/%d %s port=%02X val=%02X PC=%04X IM=%d\n",
+		         cnt, ptr, total_size, dir, port, val, pc, im);
 		f->Fwrite(line, strlen(line), 1);
 		f->Fclose();
 	}
