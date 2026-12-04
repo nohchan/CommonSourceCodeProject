@@ -22,7 +22,9 @@
 #define EVENT_STOP		1
 #define EVENT_CMT		2
 #define EVENT_SUB_STEP	3
+#define EVENT_SUB_DATA	4
 #define TMP_BUF_SIZE	1024
+
 
 // PC6001V (cpus.cpp) 準拠のステータス・フラグ・ベクタ
 enum {
@@ -256,11 +258,6 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 					break;
 				case 0x19: // CMT(LOAD) OPEN
 					cmt_status = LOADOPEN;
-					intr_flag &= ~IR_CMTR;
-					if(cpu_status == SS_CMTR) {
-						cpu_status = SS_IDLE;
-						sub_step = STEP_INTCHK;
-					}
 					d_drec->write_signal(SIG_DATAREC_REMOTE, 1, 1);
 					if(play && play_ptr < play_size) {
 						if(cmt_event_id != -1) cancel_event(this, cmt_event_id);
@@ -269,11 +266,6 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 					break;
 				case 0x1a: // CMT(LOAD) CLOSE
 					cmt_status = CMTCLOSE;
-					intr_flag &= ~IR_CMTR;
-					if(cpu_status == SS_CMTR) {
-						cpu_status = SS_IDLE;
-						sub_step = STEP_INTCHK;
-					}
 					d_drec->write_signal(SIG_DATAREC_REMOTE, 0, 0);
 					if(cmt_event_id != -1) {
 						cancel_event(this, cmt_event_id);
@@ -351,9 +343,9 @@ void SUB::event_callback(int event_id, int err)
 	} else if(event_id == EVENT_STOP) {
 		d_drec->write_signal(SIG_DATAREC_REMOTE, 0, 0);
 	} else if(event_id == EVENT_CMT) {
-		// PC6001V の IsCmtIntrReady() 相当: アイドル状態・STEP_INTCHK・LOADOPEN・IBF=0 のときだけ次をセット
+		// PC6001V の IsCmtIntrReady() 相当: アイドル状態・LOADOPEN・IBF=0 のときだけ次をセット
 		bool ibf = ((d_pio->read_signal(SIG_I8255_PORT_C) & 0x20) != 0);
-		if(play && play_ptr < play_size && cpu_status == SS_IDLE && sub_step == STEP_INTCHK && cmt_status == LOADOPEN && !(intr_flag & IR_CMTR) && !ibf) {
+		if(play && play_ptr < play_size && cpu_status == SS_IDLE && cmt_status == LOADOPEN && !(intr_flag & IR_CMTR) && !ibf) {
 			intr_flag |= IR_CMTR;
 			cmt_data = play_buf[play_ptr++];
 		} else if(play_ptr >= play_size && cmt_event_id != -1) {
@@ -361,94 +353,71 @@ void SUB::event_callback(int event_id, int err)
 			cmt_event_id = -1;
 		}
 	} else if(event_id == EVENT_SUB_STEP) {
-		// IBF (bit 5 = 0x20) が立っている間は、Z80がまだ前のデータをIN A,(0x90)で読んでいないので待つ
+		// EID_INTCHK (300us周期): アイドル状態かつ割り込み要求があればベクタ送信へ移行
+		if(cpu_status == SS_IDLE && intr_flag != 0) {
+			double wait_us = 4.0; // WAIT_DATA (15ステート ≒ 3.75us)
+			if(intr_flag & IR_JOY) {
+				cpu_status = SS_JOY;
+				wait_us += 2310.0; // WAIT_JOY (9225ステート ≒ 2310us)
+			} else if(intr_flag & IR_CMTR) {
+				cpu_status = SS_CMTR;
+			} else if(intr_flag & IR_KEY2) {
+				cpu_status = SS_KEY2;
+			} else if(intr_flag & IR_KEY3) {
+				cpu_status = SS_KEY3;
+			}
+			if(cpu_status != SS_IDLE) {
+				register_event(this, EVENT_SUB_DATA, wait_us, false, NULL);
+			}
+		}
+	} else if(event_id == EVENT_SUB_DATA) {
+		// T0=IBF=H (8255の入力バッファに未読データがある) なら 4us 後にリトライ
 		bool ibf = ((d_pio->read_signal(SIG_I8255_PORT_C) & 0x20) != 0);
 		if(ibf) {
+			register_event(this, EVENT_SUB_DATA, 4.0, false, NULL);
 			return;
 		}
 
-		// メインCPU(Z80)が IM 1 なら2バイト送信(ベクタ→データ)、IM 2 なら1バイト送信(データのみ)
-		bool is_im1 = (d_cpu && ((Z80 *)d_cpu)->get_im() == 1);
-		if(is_im1) {
-			// IM 1 (初代PC-6001 / mkII以降のN60-BASIC移行後): ベクタ→データの2バイト送信
-			if(sub_step == STEP_INTCHK) {
-				if(cpu_status == SS_IDLE && intr_flag != 0) {
-					if(intr_flag & IR_JOY)       cpu_status = SS_JOY;
-					else if(intr_flag & IR_CMTR) cpu_status = SS_CMTR;
-					else if(intr_flag & IR_KEY2) cpu_status = SS_KEY2;
-					else if(intr_flag & IR_KEY3) cpu_status = SS_KEY3;
+		if(sub_step == STEP_INTCHK) {
+			// OutVector(): まず割り込みベクタを8255 Port Aに書き、Z80に割り込み要求を出す
+			uint8_t vec = 0xff;
+			if(cpu_status == SS_JOY)       vec = 0x16;
+			else if(cpu_status == SS_CMTR) vec = IVEC_CMT_R;
+			else if(cpu_status == SS_KEY2) vec = IVEC_KEY2;
+			else if(cpu_status == SS_KEY3) vec = IVEC_KEY3;
 
-					if(cpu_status != SS_IDLE) {
-						sub_step = STEP_VECTOR;
-					}
-				}
-			} else if(sub_step == STEP_VECTOR) {
-				uint8_t vec = 0xff;
-				if(cpu_status == SS_JOY)       vec = 0x16;
-				else if(cpu_status == SS_CMTR) vec = IVEC_CMT_R;
-				else if(cpu_status == SS_KEY2) vec = IVEC_KEY2;
-				else if(cpu_status == SS_KEY3) vec = IVEC_KEY3;
-
-				sub_intr_vec = vec;
-				write_pio_ext(vec);
-				d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
-				sub_step = STEP_DATA;
-			} else if(sub_step == STEP_DATA) {
-				if(cpu_status == SS_CMTR) {
-					write_pio_ext(cmt_data);
-					intr_flag &= ~IR_CMTR;
-				} else if(cpu_status == SS_KEY2) {
-					write_pio_ext(key_code);
-					intr_flag &= ~IR_KEY2;
-				} else if(cpu_status == SS_KEY3) {
-					write_pio_ext(key_code);
-					intr_flag &= ~IR_KEY3;
-				} else if(cpu_status == SS_JOY) {
-					uint8_t joy = 0x00;
-					if(key_stat[0x20] || key_stat['Z']) joy |= 0x80;
-					if(key_stat[0x10] || key_stat['X']) joy |= (0x40 | 0x02 | 0x01);
-					if(key_stat[0x25]) joy |= 0x20;
-					if(key_stat[0x27]) joy |= 0x10;
-					if(key_stat[0x28]) joy |= 0x08;
-					if(key_stat[0x26]) joy |= 0x04;
-					write_pio_ext(joy);
-					intr_flag &= ~IR_JOY;
-				}
-				cpu_status = SS_IDLE;
-				sub_step = STEP_INTCHK;
+			sub_intr_vec = vec;
+			write_pio_ext(vec);
+			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
+			sub_step = STEP_DATA;
+			// 15ステート(約4us)後にデータ本体を送る
+			register_event(this, EVENT_SUB_DATA, 4.0, false, NULL);
+		} else if(sub_step == STEP_DATA) {
+			// OutData(): Z80がベクタをIN A,(0x90)で読んだ後、データ本体を8255 Port Aに書く
+			if(cpu_status == SS_CMTR) {
+				write_pio_ext(cmt_data);
+				intr_flag &= ~IR_CMTR;
+			} else if(cpu_status == SS_KEY2) {
+				write_pio_ext(key_code);
+				intr_flag &= ~IR_KEY2;
+			} else if(cpu_status == SS_KEY3) {
+				write_pio_ext(key_code);
+				intr_flag &= ~IR_KEY3;
+			} else if(cpu_status == SS_JOY) {
+				uint8_t joy = 0x00;
+				if(key_stat[0x20] || key_stat['Z']) joy |= 0x80;
+				if(key_stat[0x10] || key_stat['X']) joy |= (0x40 | 0x02 | 0x01);
+				if(key_stat[0x25]) joy |= 0x20;
+				if(key_stat[0x27]) joy |= 0x10;
+				if(key_stat[0x28]) joy |= 0x08;
+				if(key_stat[0x26]) joy |= 0x04;
+				write_pio_ext(joy);
+				intr_flag &= ~IR_JOY;
 			}
-		} else {
-			// N60mモード (mkII / mkIISR / 6601 / 6601SR): IM 2 のためデータ本体のみ1バイト送信
-			if(cpu_status == SS_IDLE && intr_flag != 0) {
-				if(intr_flag & IR_JOY) {
-					uint8_t joy = 0x00;
-					if(key_stat[0x20] || key_stat['Z']) joy |= 0x80;
-					if(key_stat[0x10] || key_stat['X']) joy |= (0x40 | 0x02 | 0x01);
-					if(key_stat[0x25]) joy |= 0x20;
-					if(key_stat[0x27]) joy |= 0x10;
-					if(key_stat[0x28]) joy |= 0x08;
-					if(key_stat[0x26]) joy |= 0x04;
-					sub_intr_vec = 0x16;
-					write_pio_ext(joy);
-					d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
-					intr_flag &= ~IR_JOY;
-				} else if(intr_flag & IR_CMTR) {
-					sub_intr_vec = IVEC_CMT_R;
-					write_pio_ext(cmt_data);
-					d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
-					intr_flag &= ~IR_CMTR;
-				} else if(intr_flag & IR_KEY2) {
-					sub_intr_vec = IVEC_KEY2;
-					write_pio_ext(key_code);
-					d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
-					intr_flag &= ~IR_KEY2;
-				} else if(intr_flag & IR_KEY3) {
-					sub_intr_vec = IVEC_KEY3;
-					write_pio_ext(key_code);
-					d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x80, 0x80);
-					intr_flag &= ~IR_KEY3;
-				}
-			}
+			cpu_status = SS_IDLE;
+			sub_step = STEP_INTCHK;
+			// OutData完了時にIRQを解除（PC6001V の vm->IntCancelIntr(IREQ_8049) 相当）
+			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
 		}
 	}
 }
