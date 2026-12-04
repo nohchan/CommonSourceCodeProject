@@ -62,22 +62,19 @@ enum {
 
 static uint8_t sub_intr_vec = 0x02;
 
-static void log_sub_io(const char* dir, uint8_t port, uint8_t val, uint16_t pc, int im) {
-	static bool start_log = false;
+static void log_sub_io(const char* dir, uint8_t port, uint8_t val, uint16_t pc, int im, int ptr) {
 	static int cnt = 0;
-	if(dir[0] == 'W' && port == 0x90 && (val == 0x19 || val == 0x1a || val == 0x1d || val == 0x1e || val == 0x3d || val == 0x3e)) {
-		start_log = true;
-	}
-	if(!start_log || cnt >= 200) return;
+	// 第1ブロックの終わり〜第2ブロック(Found: GAME)付近から記録開始
+	if(ptr < 400 || cnt >= 300) return;
 	
 	cnt++;
 	FILEIO* f = new FILEIO();
-	if(f->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/sub_cmt_debug.txt"),
+	if(f->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/sub_cmt_debug2.txt"),
 	            (cnt == 1) ? FILEIO_WRITE_BINARY : FILEIO_READ_WRITE_BINARY)) {
 		if(cnt > 1) f->Fseek(0, FILEIO_SEEK_END);
 		char line[128];
-		snprintf(line, sizeof(line), "#%03d %s port=%02X val=%02X PC=%04X IM=%d\n",
-		         cnt, dir, port, val, pc, im);
+		snprintf(line, sizeof(line), "#%03d ptr=%d %s port=%02X val=%02X PC=%04X IM=%d\n",
+		         cnt, ptr, dir, port, val, pc, im);
 		f->Fwrite(line, strlen(line), 1);
 		f->Fclose();
 	}
@@ -227,7 +224,7 @@ uint8_t SUB::get_key_code()
 void SUB::write_io8(uint32_t addr, uint32_t data)
 {
 	if((addr & 0xf0) == 0x90) {
-		log_sub_io("W", addr & 0xff, data & 0xff, d_cpu ? (uint16_t)d_cpu->get_pc() : 0xffff, d_cpu ? ((Z80 *)d_cpu)->get_im() : -1);
+		log_sub_io("W", addr & 0xff, data & 0xff, d_cpu ? (uint16_t)d_cpu->get_pc() : 0xffff, d_cpu ? ((Z80 *)d_cpu)->get_im() : -1, play_ptr);
 		d_pio->write_io8(addr, data);
 		if((addr & 0xff) == 0x90) {
 			uint8_t comm = data & 0xff;
@@ -299,7 +296,7 @@ uint32_t SUB::read_io8(uint32_t addr)
 {
 	if((addr & 0xf0) == 0x90) {
 		uint32_t val = d_pio->read_io8(addr);
-		log_sub_io("R", addr & 0xff, val & 0xff, d_cpu ? (uint16_t)d_cpu->get_pc() : 0xffff, d_cpu ? ((Z80 *)d_cpu)->get_im() : -1);
+		log_sub_io("R", addr & 0xff, val & 0xff, d_cpu ? (uint16_t)d_cpu->get_pc() : 0xffff, d_cpu ? ((Z80 *)d_cpu)->get_im() : -1, play_ptr);
 		if((addr & 0xff) == 0x90) {
 			// Z80がPort Aからデータを読み取ったので、次のデータ送信を許可する
 			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
