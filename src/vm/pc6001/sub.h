@@ -54,6 +54,7 @@ private:
 	uint8_t get_key_code();
 	void write_pio_ext(uint8_t data);
 	bool n60_mode;
+	bool cmt_relay;
 	
 public:
 	SUB(VM_TEMPLATE* parent_vm, EMU* parent_emu) : DEVICE(parent_vm, parent_emu)
@@ -74,7 +75,8 @@ public:
 	void event_callback(int event_id, int err);
 	void write_signal(int id, uint32_t data, uint32_t mask);
 	bool process_state(FILEIO* state_fio, bool loading);
-	
+	void set_relay(bool on) { cmt_relay = on; }
+
 	// unique functions
 	void set_context_cpu(DEVICE* device)
 	{

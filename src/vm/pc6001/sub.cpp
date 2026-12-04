@@ -108,6 +108,8 @@ void SUB::initialize()
 	cmt_status = CMTCLOSE;
 	sub_step = STEP_INTCHK;
 	intr_flag = 0;
+	cmt_ack_pending = false;
+	cmt_relay = false;
 	key_code = 0;
 	cmt_data = 0;
 	prev_key_code = 0;
@@ -148,6 +150,7 @@ void SUB::reset()
 	sub_step = STEP_INTCHK;
 	intr_flag = 0;
 	cmt_ack_pending = false;
+	cmt_relay = false;
 	key_code = 0;
 	cmt_data = 0;
 	prev_key_code = 0;
@@ -351,13 +354,13 @@ void SUB::event_callback(int event_id, int err)
 		d_drec->write_signal(SIG_DATAREC_REMOTE, 0, 0);
 	} else if(event_id == EVENT_CMT) {
 		bool ibf = ((d_pio->read_signal(SIG_I8255_PORT_C) & 0x20) != 0);
-		if(play && play_ptr < play_size && cpu_status == SS_IDLE && cmt_status == LOADOPEN && !(intr_flag & IR_CMTR) && !ibf && !cmt_ack_pending) {
+		if(play && cmt_relay && cpu_status == SS_IDLE && cmt_status == LOADOPEN && !(intr_flag & IR_CMTR) && !ibf && !cmt_ack_pending) {
+			if(play_ptr >= play_size) {
+				play_ptr = 0; // PC6001VX (cP6T::ReadOne) 準拠: 終端で先頭に巻き戻し
+			}
 			intr_flag |= IR_CMTR;
 			cmt_data = play_buf[play_ptr++];
 			cmt_ack_pending = true;
-		} else if(play_ptr >= play_size && cmt_event_id != -1) {
-			cancel_event(this, cmt_event_id);
-			cmt_event_id = -1;
 		}
 	} else if(event_id == EVENT_SUB_STEP) {
 		// IBF (bit 5 = 0x20) が立っている間は、Z80がまだ前のデータをIN A,(0x90)で読んでいないので待つ

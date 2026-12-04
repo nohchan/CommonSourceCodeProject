@@ -396,6 +396,9 @@ void MEMORY::write_io8(uint32_t addr, uint32_t data)
 		if(d_timer) {
 			d_timer->set_portB0(data);
 		}
+		if(d_sub) {
+			d_sub->set_relay((data & 0x08) != 0);
+		}
 		break;
 	case 0xc0:
 		portC0 = data;
