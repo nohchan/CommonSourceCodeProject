@@ -258,15 +258,24 @@ void MEMORY::update_bank()
 		read_bank[3] = CGROM1;
 	}
 
-	// Write bank selection (port F2)
-	// PC-6001mkII のポートF2仕様に合わせて修正（暫定で全RAM書き込み許可にして確認）
+	// Write bank selection (port F2) — PC6001V (MEM62::SetMemBlockW) 準拠
 	for(int blk = 0; blk < 4; blk++) {
+		uint8_t wsel = (portF2 >> (blk * 2)) & 0x03;
 		int b0 = blk * 2;
 		int b1 = blk * 2 + 1;
-		write_bank[b0] = RAM + b0 * 0x2000;
-		write_bank[b1] = RAM + b1 * 0x2000;
-		write_enable[b0] = true;
-		write_enable[b1] = true;
+		if(wsel & 0x01) {
+			// 1 (01): 内部RAM書き込み可 / 3 (11): 内部・外部RAM両方書き込み可
+			write_bank[b0] = RAM + b0 * 0x2000;
+			write_bank[b1] = RAM + b1 * 0x2000;
+			write_enable[b0] = true;
+			write_enable[b1] = true;
+		} else {
+			// 0 (00): 書き込み禁止 / 2 (10): 外部カートリッジRAMのみ（未装着時は禁止）
+			write_bank[b0] = EmptyRAM;
+			write_bank[b1] = EmptyRAM;
+			write_enable[b0] = false;
+			write_enable[b1] = false;
+		}
 	}
 #if 0
 	for(int blk = 0; blk < 4; blk++) {
