@@ -62,6 +62,7 @@ enum {
 #define SET_RD(v) d_pio->write_signal(SIG_I8255_PORT_C, (v) ? 0xff : 0, 0x40)
 
 static uint8_t sub_intr_vec = 0x02;
+static bool cmt_ack_pending = false;
 
 static void log_sub_io(const char* dir, uint8_t port, uint8_t val, uint16_t pc, int im, int ptr, int total_size) {
 	static int cnt = 0;
@@ -146,6 +147,7 @@ void SUB::reset()
 	cmt_status = CMTCLOSE;
 	sub_step = STEP_INTCHK;
 	intr_flag = 0;
+	cmt_ack_pending = false;
 	key_code = 0;
 	cmt_data = 0;
 	prev_key_code = 0;
@@ -260,6 +262,7 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 					break;
 				case 0x19: // CMT(LOAD) OPEN
 					cmt_status = LOADOPEN;
+					cmt_ack_pending = false;
 					d_drec->write_signal(SIG_DATAREC_REMOTE, 1, 1);
 					if(play && play_ptr < play_size) {
 						if(cmt_event_id != -1) cancel_event(this, cmt_event_id);
@@ -268,6 +271,7 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 					break;
 				case 0x1a: // CMT(LOAD) CLOSE
 					cmt_status = CMTCLOSE;
+					cmt_ack_pending = false;
 					d_drec->write_signal(SIG_DATAREC_REMOTE, 0, 0);
 					if(cmt_event_id != -1) {
 						cancel_event(this, cmt_event_id);
@@ -296,9 +300,9 @@ uint32_t SUB::read_io8(uint32_t addr)
 {
 	if((addr & 0xf0) == 0x90) {
 		uint32_t val = d_pio->read_io8(addr);
-		log_sub_io("R", addr & 0xff, val & 0xff, d_cpu ? (uint16_t)d_cpu->get_pc() : 0xffff, d_cpu ? ((Z80 *)d_cpu)->get_im() : -1, play_ptr, play_size);
 		if((addr & 0xff) == 0x90) {
-			// Z80がPort Aからデータを読み取ったので、次のデータ送信を許可する
+			// Z80がPort Aからデータを読み取ったのでロック解除
+			cmt_ack_pending = false;
 			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
 		}
 		return val;
@@ -345,11 +349,11 @@ void SUB::event_callback(int event_id, int err)
 	} else if(event_id == EVENT_STOP) {
 		d_drec->write_signal(SIG_DATAREC_REMOTE, 0, 0);
 	} else if(event_id == EVENT_CMT) {
-		// PC6001V の IsCmtIntrReady() 相当: アイドル状態・LOADOPEN・IBF=0 のときだけ次をセット
 		bool ibf = ((d_pio->read_signal(SIG_I8255_PORT_C) & 0x20) != 0);
-		if(play && play_ptr < play_size && cpu_status == SS_IDLE && cmt_status == LOADOPEN && !(intr_flag & IR_CMTR) && !ibf) {
+		if(play && play_ptr < play_size && cpu_status == SS_IDLE && cmt_status == LOADOPEN && !(intr_flag & IR_CMTR) && !ibf && !cmt_ack_pending) {
 			intr_flag |= IR_CMTR;
 			cmt_data = play_buf[play_ptr++];
+			cmt_ack_pending = true;
 		} else if(play_ptr >= play_size && cmt_event_id != -1) {
 			cancel_event(this, cmt_event_id);
 			cmt_event_id = -1;
