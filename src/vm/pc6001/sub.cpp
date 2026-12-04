@@ -223,7 +223,7 @@ uint8_t SUB::get_key_code()
 void SUB::write_io8(uint32_t addr, uint32_t data)
 {
 	if((addr & 0xf0) == 0x90) {
-		log_sub_io("W", addr & 0xff, data & 0xff, d_cpu ? (uint16_t)d_cpu->get_pc() : 0xffff, d_cpu ? ((Z80 *)d_cpu)->get_im() : -1, play_ptr);
+		log_sub_io("W", addr & 0xff, data & 0xff, d_cpu ? (uint16_t)d_cpu->get_pc() : 0xffff, d_cpu ? ((Z80 *)d_cpu)->get_im() : -1, play_ptr, play_size);
 		d_pio->write_io8(addr, data);
 		if((addr & 0xff) == 0x90) {
 			uint8_t comm = data & 0xff;
@@ -295,7 +295,7 @@ uint32_t SUB::read_io8(uint32_t addr)
 {
 	if((addr & 0xf0) == 0x90) {
 		uint32_t val = d_pio->read_io8(addr);
-		log_sub_io("R", addr & 0xff, val & 0xff, d_cpu ? (uint16_t)d_cpu->get_pc() : 0xffff, d_cpu ? ((Z80 *)d_cpu)->get_im() : -1, play_ptr);
+		log_sub_io("R", addr & 0xff, val & 0xff, d_cpu ? (uint16_t)d_cpu->get_pc() : 0xffff, d_cpu ? ((Z80 *)d_cpu)->get_im() : -1, play_ptr, play_size);
 		if((addr & 0xff) == 0x90) {
 			// Z80がPort Aからデータを読み取ったので、次のデータ送信を許可する
 			d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
