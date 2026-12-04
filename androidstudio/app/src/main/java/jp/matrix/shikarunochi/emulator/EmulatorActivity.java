@@ -242,12 +242,18 @@ public class EmulatorActivity extends NativeActivity {
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                finishAffinity(); // API level 16+
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    finishAndRemoveTask(); // API level 21+
+                    finishAndRemoveTask();
+                } else {
+                    finishAffinity();
                 }
-                android.os.Process.killProcess(android.os.Process.myPid());
-                System.exit(0);
+                new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        android.os.Process.killProcess(android.os.Process.myPid());
+                        System.exit(0);
+                    }
+                }, 300);
             }
         });
     }
