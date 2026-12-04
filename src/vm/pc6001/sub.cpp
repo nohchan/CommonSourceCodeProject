@@ -490,6 +490,13 @@ bool SUB::play_tape(const _TCHAR* file_path)
 			play_size = fsize;
 			play_ptr = 0;
 
+			// 一部の変換済み .cas ファイル末尾に混入するブロック区切りゴミバイトを補正
+			if(fsize == 30669 && play_buf[30640] == 0x86 && play_buf[30641] == 0x81 && play_buf[30642] == 0x74) {
+				play_buf[30640] = 0x00;
+				play_buf[30641] = 0x00;
+				play_buf[30642] = 0x00;
+			}
+
 			// ★ここから一時追加
 			FILEIO* df = new FILEIO();
 			if(df->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/cas_dump.txt"), FILEIO_WRITE_BINARY)) {
