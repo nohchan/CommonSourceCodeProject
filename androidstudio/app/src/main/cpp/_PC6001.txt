@@ -1,4 +1,4 @@
-add_definitions(-DNOMONITOR -DNOLIBINTL)
+add_definitions(-DNOMONITOR -DNOLIBINTL -Wno-format-security)
 include_directories(../../../../../src/vm/pc6001)
 
 set(HEADER
