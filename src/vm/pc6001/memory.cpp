@@ -439,23 +439,23 @@ void MEMORY::write_io8(uint32_t addr, uint32_t data)
 	case 0xf0:
 		portF0 = data;
 		update_bank();
-		if(data == 0xdd && d_cpu && (d_cpu->get_pc() < 0xfe00) && (RAM[0x0000] != 0x00 || RAM[0x0001] != 0x00)) {
+		if(d_cpu && (d_cpu->get_pc() < 0xfe00) && (RAM[0x0100] != 0x00 || RAM[0x0101] != 0x00)) {
 			static int f0_cnt = 0;
-			if(f0_cnt < 3) {
+			if(f0_cnt < 6) {
 				f0_cnt++;
 				FILEIO* f = new FILEIO();
 				if(f->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/boot_jump.txt"),
 				            (f0_cnt == 1) ? FILEIO_WRITE_BINARY : FILEIO_READ_WRITE_BINARY)) {
 					if(f0_cnt > 1) f->Fseek(0, FILEIO_SEEK_END);
 					char line[2048];
-					int pos = snprintf(line, sizeof(line), "#%d PC=%04X F0=%02X F1=%02X F2=%02X\nRAM0000:",
+					int pos = snprintf(line, sizeof(line), "#%d PC=%04X F0=%02X F1=%02X F2=%02X\nRAM0100:",
 						f0_cnt, (uint16_t)d_cpu->get_pc(), portF0, portF1, portF2);
 					for(int i = 0; i < 64; i++) {
-						pos += snprintf(line + pos, sizeof(line) - pos, " %02X", RAM[i]);
+						pos += snprintf(line + pos, sizeof(line) - pos, " %02X", RAM[0x0100 + i]);
 					}
-					pos += snprintf(line + pos, sizeof(line) - pos, "\nRAMF8E0:");
+					pos += snprintf(line + pos, sizeof(line) - pos, "\nRAMF960:");
 					for(int i = 0; i < 64; i++) {
-						pos += snprintf(line + pos, sizeof(line) - pos, " %02X", RAM[0xf8e0 + i]);
+						pos += snprintf(line + pos, sizeof(line) - pos, " %02X", RAM[0xf960 + i]);
 					}
 					pos += snprintf(line + pos, sizeof(line) - pos, "\n");
 					f->Fwrite(line, strlen(line), 1);
