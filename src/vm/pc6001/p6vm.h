@@ -55,6 +55,7 @@ class cWndMon;
 // 基本仮想マシンクラス
 class VM6 : public std::enable_shared_from_this<VM6> {
 	
+	friend class VM;
 	friend class EL6;
 	friend class QtEL6;
 	friend class cWndStat;

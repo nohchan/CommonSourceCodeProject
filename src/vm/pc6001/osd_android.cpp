@@ -122,7 +122,34 @@ bool OSD_ChangeFileNameExt(P6VPATH& path, const std::string& ext) {
 	return true;
 }
 
+// 大文字・小文字を吸収して実在するパスを解決するヘルパー
+static std::string resolve_case_path(const P6VPATH& path) {
+	struct stat st;
+	if (stat(path.c_str(), &st) == 0) return path;
+
+	size_t slash = path.find_last_of('/');
+	std::string dir = (slash == std::string::npos) ? "." : path.substr(0, slash);
+	std::string target = (slash == std::string::npos) ? path : path.substr(slash + 1);
+
+	DIR* dp = opendir(dir.c_str());
+	if (!dp) return path;
+	struct dirent* ep;
+	while ((ep = readdir(dp)) != nullptr) {
+		if (strcasecmp(ep->d_name, target.c_str()) == 0) {
+			std::string found = (slash == std::string::npos) ? ep->d_name : (dir + "/" + ep->d_name);
+			closedir(dp);
+			return found;
+		}
+	}
+	closedir(dp);
+	return path;
+}
+
 FILE* OSD_Fopen(const P6VPATH& path, const std::string& mode) {
+	if (mode.find('r') != std::string::npos) {
+		std::string real_path = resolve_case_path(path);
+		return std::fopen(real_path.c_str(), mode.c_str());
+	}
 	return std::fopen(path.c_str(), mode.c_str());
 }
 
@@ -136,8 +163,9 @@ bool OSD_CreateFolder(const P6VPATH& path) {
 }
 
 bool OSD_FileExist(const P6VPATH& path) {
+	std::string real_path = resolve_case_path(path);
 	struct stat st;
-	return stat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode);
+	return stat(real_path.c_str(), &st) == 0 && S_ISREG(st.st_mode);
 }
 
 DWORD OSD_GetFileSize(const P6VPATH& path) {
