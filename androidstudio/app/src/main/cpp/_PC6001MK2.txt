@@ -1,4 +1,5 @@
 add_definitions(-DNOMONITOR -DNOLIBINTL)
+include_directories(../../../../../src/vm/pc6001)
 
 set(HEADER
         ../../../../../src/common.h
