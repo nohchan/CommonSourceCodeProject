@@ -234,12 +234,15 @@ void VM::draw_screen()
 	}
 }
 
+static bool s_cart_inserted = false;
+static bool s_tape_recording = false;
+
 void VM::initialize_sound(int rate, int samples)
 {
 	sound_rate = rate;
 	sound_samples = samples;
 	if (p6vm && p6vm->psg) {
-		int pclock = (p6vm->GetCPUClock() == CPUM_CLOCK66) ? PSG_CLOCK66 : PSG_CLOCK60;
+		int pclock = (p6vm->GetCPUClock() > 4000000) ? 4055040 : 3993600;
 		p6vm->psg->Init(pclock, rate);
 	}
 }
@@ -275,7 +278,9 @@ void VM::set_sound_device_volume(int ch, int decibel_l, int decibel_r)
 void VM::open_cart(int drv, const _TCHAR* file_path)
 {
 	if (p6vm && p6vm->mem && file_path) {
-		p6vm->mem->MountExtRom(file_path);
+		if (p6vm->mem->MountExtRom(file_path)) {
+			s_cart_inserted = true;
+		}
 	}
 }
 
@@ -283,12 +288,13 @@ void VM::close_cart(int drv)
 {
 	if (p6vm && p6vm->mem) {
 		p6vm->mem->UnmountExtRom();
+		s_cart_inserted = false;
 	}
 }
 
 bool VM::is_cart_inserted(int drv)
 {
-	return (p6vm && p6vm->mem) ? p6vm->mem->IsMountExtRom() : false;
+	return s_cart_inserted;
 }
 
 void VM::play_tape(int drv, const _TCHAR* file_path)
@@ -300,15 +306,20 @@ void VM::play_tape(int drv, const _TCHAR* file_path)
 
 void VM::rec_tape(int drv, const _TCHAR* file_path)
 {
-	if (p6vm && p6vm->cmts && file_path) {
-		p6vm->cmts->Mount(file_path);
+	if (p6vm && p6vm->cmts) {
+		if (p6vm->cmts->Mount()) {
+			s_tape_recording = true;
+		}
 	}
 }
 
 void VM::close_tape(int drv)
 {
 	if (p6vm && p6vm->cmtl) p6vm->cmtl->Unmount();
-	if (p6vm && p6vm->cmts) p6vm->cmts->Unmount();
+	if (p6vm && p6vm->cmts) {
+		p6vm->cmts->Unmount();
+		s_tape_recording = false;
+	}
 }
 
 bool VM::is_tape_inserted(int drv)
@@ -323,7 +334,7 @@ bool VM::is_tape_playing(int drv)
 
 bool VM::is_tape_recording(int drv)
 {
-	return (p6vm && p6vm->cmts) ? p6vm->cmts->IsMount() : false;
+	return s_tape_recording;
 }
 
 int VM::get_tape_position(int drv)
