@@ -1,4 +1,4 @@
-add_definitions(-DNOMONITOR)
+add_definitions(-DNOMONITOR -DNOLIBINTL)
 
 set(HEADER
         ../../../../../src/common.h
