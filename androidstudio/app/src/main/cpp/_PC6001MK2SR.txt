@@ -138,6 +138,7 @@ add_library(native-activity SHARED
         ../../../../../src/vm/pc6001/romaji.cpp
         ../../../../../src/vm/pc6001/schedule.cpp
         ../../../../../src/vm/pc6001/sound.cpp
+        ../../../../../src/vm/pc6001/console.cpp
         ../../../../../src/vm/pc6001/status.cpp
         ../../../../../src/vm/pc6001/tape.cpp
         ../../../../../src/vm/pc6001/vdg.cpp
