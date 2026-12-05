@@ -265,12 +265,6 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 					}
 					break;
 				case 0x1a: // CMT(LOAD) CLOSE
-				{
-					bool ibf = (d_pio && ((d_pio->read_signal(SIG_I8255_PORT_C) & 0x20) != 0));
-					// Z80がまだ8255から読み取っていない未読1バイトがある場合のみポインタを戻す
-					if(((intr_flag & IR_CMTR) || ibf) && play_ptr > 0) {
-						play_ptr--;
-					}
 					intr_flag &= ~IR_CMTR;
 					cmt_status = CMTCLOSE;
 					cmt_ack_pending = false;
@@ -280,7 +274,6 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 						cmt_event_id = -1;
 					}
 					break;
-				}
 				case 0x1d:
 				case 0x3d:
 					baud = 600;
