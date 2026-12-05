@@ -1,44 +1,33 @@
-/*
-	NEC PC-6001 Emulator 'yaPC-6001'
-	NEC PC-6001mkII Emulator 'yaPC-6201'
-	NEC PC-6001mkIISR Emulator 'yaPC-6401'
-	NEC PC-6601 Emulator 'yaPC-6601'
-	NEC PC-6601SR Emulator 'yaPC-6801'
+/////////////////////////////////////////////////////////////////////////////
+//  P C 6 0 0 1 V
+//  Copyright 1999 Yumitaro
+/////////////////////////////////////////////////////////////////////////////
+#ifndef JOYSTICK_H_INCLUDED
+#define JOYSTICK_H_INCLUDED
 
-	Author : tanam
-	Date   : 2013.07.15-
+#include "typedef.h"
 
-	[ joystick ]
-*/
+#define	MAX_JOY			(8)			// ジョイスティック最大接続数
 
-#ifndef _JOYSTICK_H_
-#define _JOYSTICK_H_
 
-#include "../vm.h"
-#include "../../emu.h"
-#include "../device.h"
-
-class JOYSTICK : public DEVICE
-{
-private:
-	DEVICE *d_psg;
-	const uint32_t *joy_stat;
+/////////////////////////////////////////////////////////////////////////////
+// クラス定義
+/////////////////////////////////////////////////////////////////////////////
+class JOY6 {
+protected:
+	int JID[2];						// インデックス
+	HJOYINFO Jinfo[MAX_JOY];		// ジョイスティック情報
 	
 public:
-	JOYSTICK(VM_TEMPLATE* parent_vm, EMU* parent_emu) : DEVICE(parent_vm, parent_emu)
-	{
-		set_device_name(_T("Joystick I/F"));
-	}
-	~JOYSTICK() {}
+	JOY6();
+	virtual ~JOY6();
 	
-	// common functions
-	void initialize();
-	void event_frame();
+	bool Init();					// 初期化
 	
-	// unique function
-	void set_context_psg(DEVICE* device)
-	{
-		d_psg = device;
-	}
+	bool Connect( int, int );		// ジョイスティック接続
+	int GetID( int );				// インデックス取得
+	void ScanConnect( void );		// ジョイスティックスキャン
+	BYTE GetJoyState( int );		// ジョイスティックの状態取得
 };
-#endif
+
+#endif	// JOYSTICK_H_INCLUDED
