@@ -259,37 +259,29 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 					cmt_ack_pending = false;
 					intr_flag &= ~IR_CMTR;
 					d_drec->write_signal(SIG_DATAREC_REMOTE, 1, 1);
-					if(play && play_size > 0) {
-						if(cmt_event_id != -1) cancel_event(this, cmt_event_id);
-						register_event(this, EVENT_CMT, 1000000.0 / (baud / 10.0), true, &cmt_event_id);
+					// リレーON中かつタイマー未起動のときだけ起動（OPENごとの位相リセット防止）
+					if(play && cmt_relay && cmt_event_id == -1 && play_size > 0) {
+						register_event(this, EVENT_CMT, 1000000.0 / (baud / 12.0), true, &cmt_event_id);
 					}
 					break;
 				case 0x1a: // CMT(LOAD) CLOSE
-					if(play_ptr > 30000 && d_cpu) {
-						_TCHAR rbuf[512] = {0};
-						d_cpu->get_debug_regs_info(rbuf, 512);
-						FILEIO* f = new FILEIO();
-						if(f->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/fail_regs.txt"), FILEIO_WRITE_BINARY)) {
-							char out[600];
-							snprintf(out, sizeof(out), "ptr=%d/%d\n%s\n", play_ptr, play_size, (const char*)rbuf);
-							f->Fwrite(out, strlen(out), 1);
-							f->Fclose();
-						}
-						delete f;
-					}
-					// Z80がまだ受け取っていない先読み1バイトがあればポインタを戻す
-					if(((intr_flag & IR_CMTR) || cmt_ack_pending) && play_ptr > 0) {
+				{
+					bool ibf = (d_pio && ((d_pio->read_signal(SIG_I8255_PORT_C) & 0x20) != 0));
+					// Z80がまだ受け取っていない先読み1バイト（8255 IBF含む）があればポインタを戻す
+					if(((intr_flag & IR_CMTR) || cmt_ack_pending || ibf) && play_ptr > 0) {
 						play_ptr--;
 					}
+					// 8255のPort Aに残っている未読データ（IBF）と割り込み要求をクリア
+					if(ibf && d_pio) {
+						d_pio->read_io8(0x90);
+					}
+					d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
 					intr_flag &= ~IR_CMTR;
 					cmt_status = CMTCLOSE;
 					cmt_ack_pending = false;
 					d_drec->write_signal(SIG_DATAREC_REMOTE, 0, 0);
-					if(cmt_event_id != -1) {
-						cancel_event(this, cmt_event_id);
-						cmt_event_id = -1;
-					}
 					break;
+				}
 				case 0x1d:
 				case 0x3d:
 					baud = 600;
@@ -532,7 +524,7 @@ bool SUB::play_tape(const _TCHAR* file_path)
 			play = true;
 			if(d_drec && ((DATAREC *)d_drec)->get_remote()) {
 				if(cmt_event_id != -1) cancel_event(this, cmt_event_id);
-				register_event(this, EVENT_CMT, 1000000.0 / (baud / 10.0), true, &cmt_event_id);
+				register_event(this, EVENT_CMT, 1000000.0 / (baud / 12.0), true, &cmt_event_id);
 			}
 		}
 		pfio->Fclose();
