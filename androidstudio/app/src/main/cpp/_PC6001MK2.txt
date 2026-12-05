@@ -1,5 +1,6 @@
 add_definitions(-DNOMONITOR -DNOLIBINTL -Wno-format-security)
 include_directories(../../../../../src/vm/pc6001)
+include_directories(../../../../../src/vm/pc6001/device)
 
 set(HEADER
         ../../../../../src/vm/pc6001/breakpoint.h
@@ -21,14 +22,6 @@ set(HEADER
         ../../../../../src/vm/device.h
         ../../../../../src/vm/disk.h
         ../../../../../src/vm/event.h
-        ../../../../../src/vm/fmgen/diag.h
-        ../../../../../src/vm/fmgen/fmgen.h
-        ../../../../../src/vm/fmgen/fmgeninl.h
-        ../../../../../src/vm/fmgen/fmtimer.h
-        ../../../../../src/vm/fmgen/headers.h
-        ../../../../../src/vm/fmgen/misc.h
-        ../../../../../src/vm/fmgen/opna.h
-        ../../../../../src/vm/fmgen/psg.h
         ../../../../../src/vm/i8255.h
         ../../../../../src/vm/io.h
         ../../../../../src/vm/mcs48.h
@@ -78,6 +71,17 @@ set(HEADER
         ../../../../../src/vm/pc6001/device/psgbase.h
         ../../../../../src/vm/pc6001/device/ym2203.h
         ../../../../../src/vm/pc6001/device/z80.h
+        ../../../../../src/vm/pc6001/device/fmgen/diag.h
+        ../../../../../src/vm/pc6001/device/fmgen/file.h
+        ../../../../../src/vm/pc6001/device/fmgen/fmgen.h
+        ../../../../../src/vm/pc6001/device/fmgen/fmgeninl.h
+        ../../../../../src/vm/pc6001/device/fmgen/fmtimer.h
+        ../../../../../src/vm/pc6001/device/fmgen/headers.h
+        ../../../../../src/vm/pc6001/device/fmgen/misc.h
+        ../../../../../src/vm/pc6001/device/fmgen/opm.h
+        ../../../../../src/vm/pc6001/device/fmgen/opna.h
+        ../../../../../src/vm/pc6001/device/fmgen/psg.h
+        ../../../../../src/vm/pc6001/device/fmgen/types.h
         ../../../../../src/vm/pc6031.h
         ../../../../../src/vm/pc80s31k.h
         ../../../../../src/vm/prnfile.h
@@ -104,10 +108,6 @@ add_library(native-activity SHARED
         ../../../../../src/vm/datarec.cpp
         ../../../../../src/vm/disk.cpp
         ../../../../../src/vm/event.cpp
-        ../../../../../src/vm/fmgen/fmgen.cpp
-        ../../../../../src/vm/fmgen/fmtimer.cpp
-        ../../../../../src/vm/fmgen/opna.cpp
-        ../../../../../src/vm/fmgen/psg.cpp
         ../../../../../src/vm/i8255.cpp
         ../../../../../src/vm/io.cpp
         ../../../../../src/vm/mcs48.cpp
@@ -149,6 +149,12 @@ add_library(native-activity SHARED
         ../../../../../src/vm/pc6001/device/pd8255.cpp
         ../../../../../src/vm/pc6001/device/ym2203.cpp
         ../../../../../src/vm/pc6001/device/z80.cpp
+        ../../../../../src/vm/pc6001/device/fmgen/file.cpp
+        ../../../../../src/vm/pc6001/device/fmgen/fmgen.cpp
+        ../../../../../src/vm/pc6001/device/fmgen/fmtimer.cpp
+        ../../../../../src/vm/pc6001/device/fmgen/opm.cpp
+        ../../../../../src/vm/pc6001/device/fmgen/opna.cpp
+        ../../../../../src/vm/pc6001/device/fmgen/psg.cpp
         ../../../../../src/vm/pc6031.cpp
         ../../../../../src/vm/pc80s31k.cpp
         ../../../../../src/vm/prnfile.cpp
