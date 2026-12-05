@@ -101,7 +101,6 @@ add_library(native-activity SHARED
         ../../../../../src/vm/pc6001/device.cpp
         ../../../../../src/vm/pc6001/disk.cpp
         ../../../../../src/vm/pc6001/error.cpp
-        ../../../../../src/vm/pc6001/graph.cpp
         ../../../../../src/vm/pc6001/ini.cpp
         ../../../../../src/vm/pc6001/intr.cpp
         ../../../../../src/vm/pc6001/io.cpp
