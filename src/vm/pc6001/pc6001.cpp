@@ -349,7 +349,7 @@ const _TCHAR* VM::get_tape_message(int drv)
 
 void VM::push_play(int drv) {}
 void VM::push_stop(int drv) {}
-void VM::push_fast_forward(int drv) { if (p6vm && p6vm->cmtl) p6vm->cmtl->Forward(); }
+void VM::push_fast_forward(int drv) {}
 void VM::push_fast_rewind(int drv) { if (p6vm && p6vm->cmtl) p6vm->cmtl->Rewind(); }
 
 void VM::open_floppy_disk(int drv, const _TCHAR* file_path, int bank)
