@@ -1,3 +1,5 @@
+add_definitions(-DNOMONITOR)
+
 set(HEADER
         ../../../../../src/common.h
         ../../../../../src/config.h
@@ -7,6 +9,7 @@ set(HEADER
         ../../../../../src/res/resource.h
         ../../../../../src/vm/ay_3_891x.h
         ../../../../../src/vm/datarec.h
+        ../../../../../src/vm/debugger.h
         ../../../../../src/vm/device.h
         ../../../../../src/vm/disk.h
         ../../../../../src/vm/event.h
@@ -20,19 +23,58 @@ set(HEADER
         ../../../../../src/vm/fmgen/psg.h
         ../../../../../src/vm/i8255.h
         ../../../../../src/vm/io.h
-        ../../../../../src/vm/mc6847.h
         ../../../../../src/vm/mcs48.h
         ../../../../../src/vm/noise.h
-        ../../../../../src/vm/pc6001/display.h
+        ../../../../../src/vm/pc6001/common.h
+        ../../../../../src/vm/pc6001/config.h
+        ../../../../../src/vm/pc6001/cpum.h
+        ../../../../../src/vm/pc6001/cpus.h
+        ../../../../../src/vm/pc6001/csemaphore.h
+        ../../../../../src/vm/pc6001/d88.h
+        ../../../../../src/vm/pc6001/device.h
+        ../../../../../src/vm/pc6001/disk.h
+        ../../../../../src/vm/pc6001/error.h
+        ../../../../../src/vm/pc6001/event.h
+        ../../../../../src/vm/pc6001/graph.h
+        ../../../../../src/vm/pc6001/id_menu.h
+        ../../../../../src/vm/pc6001/ini.h
+        ../../../../../src/vm/pc6001/intr.h
+        ../../../../../src/vm/pc6001/io.h
         ../../../../../src/vm/pc6001/joystick.h
+        ../../../../../src/vm/pc6001/keyboard.h
+        ../../../../../src/vm/pc6001/keydef.h
+        ../../../../../src/vm/pc6001/log.h
+        ../../../../../src/vm/pc6001/memblk.h
         ../../../../../src/vm/pc6001/memory.h
+        ../../../../../src/vm/pc6001/osd.h
+        ../../../../../src/vm/pc6001/p6t2.h
+        ../../../../../src/vm/pc6001/p6vm.h
+        ../../../../../src/vm/pc6001/p6vxcommon.h
         ../../../../../src/vm/pc6001/pc6001.h
-        ../../../../../src/vm/pc6001/sub.h
-        ../../../../../src/vm/pc6001/timer.h
+        ../../../../../src/vm/pc6001/pc6001v.h
+        ../../../../../src/vm/pc6001/pio.h
+        ../../../../../src/vm/pc6001/psgfm.h
+        ../../../../../src/vm/pc6001/romaji.h
+        ../../../../../src/vm/pc6001/schedule.h
+        ../../../../../src/vm/pc6001/sound.h
+        ../../../../../src/vm/pc6001/status.h
+        ../../../../../src/vm/pc6001/tape.h
+        ../../../../../src/vm/pc6001/typedef.h
+        ../../../../../src/vm/pc6001/vdg.h
+        ../../../../../src/vm/pc6001/voice.h
+        ../../../../../src/vm/pc6001/vsurface.h
+        ../../../../../src/vm/pc6001/device/ay8910.h
+        ../../../../../src/vm/pc6001/device/mc6847.h
+        ../../../../../src/vm/pc6001/device/pd7752.h
+        ../../../../../src/vm/pc6001/device/pd8255.h
+        ../../../../../src/vm/pc6001/device/psgbase.h
+        ../../../../../src/vm/pc6001/device/ym2203.h
+        ../../../../../src/vm/pc6001/device/z80.h
         ../../../../../src/vm/pc6031.h
         ../../../../../src/vm/pc80s31k.h
         ../../../../../src/vm/prnfile.h
         ../../../../../src/vm/upd765a.h
+        ../../../../../src/vm/upd7752.h
         ../../../../../src/vm/vm.h
         ../../../../../src/vm/vm_template.h
         ../../../../../src/vm/z80.h
@@ -60,19 +102,50 @@ add_library(native-activity SHARED
         ../../../../../src/vm/fmgen/psg.cpp
         ../../../../../src/vm/i8255.cpp
         ../../../../../src/vm/io.cpp
-        ../../../../../src/vm/mc6847.cpp
         ../../../../../src/vm/mcs48.cpp
         ../../../../../src/vm/noise.cpp
-        ../../../../../src/vm/pc6001/display.cpp
+        ../../../../../src/vm/pc6001/common.cpp
+        ../../../../../src/vm/pc6001/config.cpp
+        ../../../../../src/vm/pc6001/cpum.cpp
+        ../../../../../src/vm/pc6001/cpus.cpp
+        ../../../../../src/vm/pc6001/csemaphore.cpp
+        ../../../../../src/vm/pc6001/d88.cpp
+        ../../../../../src/vm/pc6001/device.cpp
+        ../../../../../src/vm/pc6001/disk.cpp
+        ../../../../../src/vm/pc6001/error.cpp
+        ../../../../../src/vm/pc6001/graph.cpp
+        ../../../../../src/vm/pc6001/ini.cpp
+        ../../../../../src/vm/pc6001/intr.cpp
+        ../../../../../src/vm/pc6001/io.cpp
         ../../../../../src/vm/pc6001/joystick.cpp
+        ../../../../../src/vm/pc6001/keyboard.cpp
+        ../../../../../src/vm/pc6001/memblk.cpp
         ../../../../../src/vm/pc6001/memory.cpp
+        ../../../../../src/vm/pc6001/osd_android.cpp
+        ../../../../../src/vm/pc6001/p6t2.cpp
+        ../../../../../src/vm/pc6001/p6vm.cpp
         ../../../../../src/vm/pc6001/pc6001.cpp
-        ../../../../../src/vm/pc6001/sub.cpp
-        ../../../../../src/vm/pc6001/timer.cpp
+        ../../../../../src/vm/pc6001/pio.cpp
+        ../../../../../src/vm/pc6001/psgfm.cpp
+        ../../../../../src/vm/pc6001/romaji.cpp
+        ../../../../../src/vm/pc6001/schedule.cpp
+        ../../../../../src/vm/pc6001/sound.cpp
+        ../../../../../src/vm/pc6001/status.cpp
+        ../../../../../src/vm/pc6001/tape.cpp
+        ../../../../../src/vm/pc6001/vdg.cpp
+        ../../../../../src/vm/pc6001/voice.cpp
+        ../../../../../src/vm/pc6001/vsurface.cpp
+        ../../../../../src/vm/pc6001/device/ay8910.cpp
+        ../../../../../src/vm/pc6001/device/mc6847.cpp
+        ../../../../../src/vm/pc6001/device/pd7752.cpp
+        ../../../../../src/vm/pc6001/device/pd8255.cpp
+        ../../../../../src/vm/pc6001/device/ym2203.cpp
+        ../../../../../src/vm/pc6001/device/z80.cpp
         ../../../../../src/vm/pc6031.cpp
         ../../../../../src/vm/pc80s31k.cpp
         ../../../../../src/vm/prnfile.cpp
         ../../../../../src/vm/upd765a.cpp
+        ../../../../../src/vm/upd7752.cpp
         ../../../../../src/vm/z80.cpp
         ../../../../../src/Android/osd.cpp
         ../../../../../src/Android/osd_input.cpp
