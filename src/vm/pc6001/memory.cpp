@@ -40,6 +40,8 @@ static void record_io90(uint8_t rw, uint8_t port, uint8_t data, uint16_t pc) {
 
 void MEMORY::initialize()
 {
+	memset(RAM, 0, RAM_SIZE);
+	memset(EmptyRAM, 0xff, EmptyRAM_SIZE);
 	memset(MEMORY_BASE, 0xff, sizeof(MEMORY_BASE));
 	FILEIO* fio = new FILEIO();
 
@@ -115,8 +117,13 @@ void MEMORY::initialize()
 void MEMORY::reset()
 {
 	if(!inserted) {
+#ifdef _PC6001
 		EXTROM1 = RAM + 0x4000;
 		EXTROM2 = RAM + 0x6000;
+#else
+		EXTROM1 = EmptyRAM;
+		EXTROM2 = EmptyRAM;
+#endif
 		FILEIO* fio = new FILEIO();
 #if defined(_PC6001)
 		const _TCHAR* ext_name = _T("EXTROM.60");
@@ -137,7 +144,7 @@ void MEMORY::reset()
 		delete fio;
 	}
 	memset(RAM, 0, RAM_SIZE);
-	memset(EmptyRAM, 0, EmptyRAM_SIZE);
+	memset(EmptyRAM, 0xff, EmptyRAM_SIZE);
 	CGROM = CGROM1;
 	VRAM = RAM;
 	CGSW93 = CRTKILL = 0;
@@ -563,8 +570,13 @@ void MEMORY::open_cart(const _TCHAR* file_path)
 		EXTROM2 = EXTROM + 0x2000;
 		inserted = true;
 	} else {
+#ifdef _PC6001
 		EXTROM1 = RAM + 0x4000;
 		EXTROM2 = RAM + 0x6000;
+#else
+		EXTROM1 = EmptyRAM;
+		EXTROM2 = EmptyRAM;
+#endif
 		inserted = false;
 	}
 	delete fio;
@@ -573,8 +585,13 @@ void MEMORY::open_cart(const _TCHAR* file_path)
 
 void MEMORY::close_cart()
 {
+#ifdef _PC6001
 	EXTROM1 = RAM + 0x4000;
 	EXTROM2 = RAM + 0x6000;
+#else
+	EXTROM1 = EmptyRAM;
+	EXTROM2 = EmptyRAM;
+#endif
 	inserted = false;
 	update_bank();
 }
