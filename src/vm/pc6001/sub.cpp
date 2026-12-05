@@ -259,27 +259,26 @@ void SUB::write_io8(uint32_t addr, uint32_t data)
 					cmt_ack_pending = false;
 					intr_flag &= ~IR_CMTR;
 					d_drec->write_signal(SIG_DATAREC_REMOTE, 1, 1);
-					// リレーON中かつタイマー未起動のときだけ起動（OPENごとの位相リセット防止）
-					if(play && cmt_relay && cmt_event_id == -1 && play_size > 0) {
-						register_event(this, EVENT_CMT, 1000000.0 / (baud / 12.0), true, &cmt_event_id);
+					if(play && play_size > 0) {
+						if(cmt_event_id != -1) cancel_event(this, cmt_event_id);
+						register_event(this, EVENT_CMT, 1000000.0 / (baud / 10.0), true, &cmt_event_id);
 					}
 					break;
 				case 0x1a: // CMT(LOAD) CLOSE
 				{
 					bool ibf = (d_pio && ((d_pio->read_signal(SIG_I8255_PORT_C) & 0x20) != 0));
-					// Z80がまだ受け取っていない先読み1バイト（8255 IBF含む）があればポインタを戻す
+					// Z80がまだ受け取っていない先読み1バイトがあればポインタを戻す
 					if(((intr_flag & IR_CMTR) || cmt_ack_pending || ibf) && play_ptr > 0) {
 						play_ptr--;
 					}
-					// 8255のPort Aに残っている未読データ（IBF）と割り込み要求をクリア
-					if(ibf && d_pio) {
-						d_pio->read_io8(0x90);
-					}
-					d_timer->write_signal(SIG_TIMER_IRQ_SUB_CPU, 0x00, 0x80);
 					intr_flag &= ~IR_CMTR;
 					cmt_status = CMTCLOSE;
 					cmt_ack_pending = false;
 					d_drec->write_signal(SIG_DATAREC_REMOTE, 0, 0);
+					if(cmt_event_id != -1) {
+						cancel_event(this, cmt_event_id);
+						cmt_event_id = -1;
+					}
 					break;
 				}
 				case 0x1d:
@@ -354,10 +353,13 @@ void SUB::event_callback(int event_id, int err)
 	} else if(event_id == EVENT_STOP) {
 		d_drec->write_signal(SIG_DATAREC_REMOTE, 0, 0);
 	} else if(event_id == EVENT_CMT) {
-		bool ibf = ((d_pio->read_signal(SIG_I8255_PORT_C) & 0x20) != 0);
-		if(play && cmt_relay && cpu_status == SS_IDLE && cmt_status == LOADOPEN && !(intr_flag & IR_CMTR) && !ibf && !cmt_ack_pending) {
+		if(play && cmt_relay && cpu_status == SS_IDLE && cmt_status == LOADOPEN && !(intr_flag & IR_CMTR) && !cmt_ack_pending) {
 			if(play_ptr >= play_size) {
 				play_ptr = 0; // PC6001VX (cP6T::ReadOne) 準拠: 終端で先頭に巻き戻し
+			}
+			// 前回のCLOSE時に未読のまま8255に残ったデータがあれば空読みしてクリア
+			if((d_pio->read_signal(SIG_I8255_PORT_C) & 0x20) != 0) {
+				d_pio->read_io8(0x90);
 			}
 			uint8_t byte_data = play_buf[play_ptr++];
 			bool is_im1 = (d_cpu && ((Z80 *)d_cpu)->get_im() == 1);
@@ -524,7 +526,7 @@ bool SUB::play_tape(const _TCHAR* file_path)
 			play = true;
 			if(d_drec && ((DATAREC *)d_drec)->get_remote()) {
 				if(cmt_event_id != -1) cancel_event(this, cmt_event_id);
-				register_event(this, EVENT_CMT, 1000000.0 / (baud / 12.0), true, &cmt_event_id);
+				register_event(this, EVENT_CMT, 1000000.0 / (baud / 10.0), true, &cmt_event_id);
 			}
 		}
 		pfio->Fclose();
