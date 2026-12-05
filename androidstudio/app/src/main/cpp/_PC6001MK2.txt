@@ -2,6 +2,12 @@ add_definitions(-DNOMONITOR -DNOLIBINTL)
 include_directories(../../../../../src/vm/pc6001)
 
 set(HEADER
+        ../../../../../src/vm/pc6001/breakpoint.h
+        ../../../../../src/vm/pc6001/console.h
+        ../../../../../src/vm/pc6001/debug.h
+        ../../../../../src/vm/pc6001/movie.h
+        ../../../../../src/vm/pc6001/replay.h
+        ../../../../../src/vm/pc6001/p6el.h
         ../../../../../src/vm/pc6001/cthread.h
         ../../../../../src/common.h
         ../../../../../src/config.h
