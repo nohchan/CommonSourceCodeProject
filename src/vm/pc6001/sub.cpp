@@ -517,6 +517,21 @@ bool SUB::play_tape(const _TCHAR* file_path)
 				}
 			}
 			play = true;
+			{
+				FILEIO* tf = new FILEIO();
+				if(tf->Fopen(_T("/storage/emulated/0/Download/emulator/pc6001mk2ROM/tape_tail.txt"), FILEIO_WRITE_BINARY)) {
+					char tbuf[512];
+					int pos = snprintf(tbuf, sizeof(tbuf), "fsize=%d play_size=%d\nTAIL:", fsize, play_size);
+					int st = (play_size > 40) ? (play_size - 40) : 0;
+					for(int i = st; i < play_size; i++) {
+						pos += snprintf(tbuf + pos, sizeof(tbuf) - pos, " [%d]=%02X", i, play_buf[i]);
+					}
+					pos += snprintf(tbuf + pos, sizeof(tbuf) - pos, "\n");
+					tf->Fwrite(tbuf, strlen(tbuf), 1);
+					tf->Fclose();
+				}
+				delete tf;
+			}
 			if(d_drec && ((DATAREC *)d_drec)->get_remote()) {
 				if(cmt_event_id != -1) cancel_event(this, cmt_event_id);
 				register_event(this, EVENT_CMT, 1000000.0 / (baud / 10.0), true, &cmt_event_id);
