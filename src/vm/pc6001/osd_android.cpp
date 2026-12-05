@@ -275,16 +275,3 @@ bool OSD_CreateFont(const P6VPATH&, const P6VPATH&, int) { return false; }
 bool OSD_SJIStoUTF8(std::string&) { return true; }
 bool OSD_UTF8toSJIS(std::string&) { return true; }
 
-#include "console.h"
-ZCons::ZCons() : x(0), y(0), maxx(80), maxy(25), fcol(0), bcol(0) {}
-ZCons::~ZCons() {}
-bool ZCons::Init(int w, int h, const char*, int) { maxx = w; maxy = h; return true; }
-void ZCons::SetColor(BYTE f, BYTE b) { fcol = f; bcol = b; }
-void ZCons::SetColor(BYTE f) { fcol = f; }
-void ZCons::Locate(int xx, int yy) { x = xx; y = yy; }
-void ZCons::Cls() { x = 0; y = 0; }
-void ZCons::PutCharH(BYTE) {}
-void ZCons::PutCharZ(WORD) {}
-void ZCons::Print(const char*, ...) {}
-void ZCons::Print(int, int, const char*, ...) {}
-void ZCons::PrintR(const char*, ...) {}
