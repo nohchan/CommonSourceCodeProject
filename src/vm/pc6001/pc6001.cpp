@@ -10,54 +10,58 @@
 #include "tape.h"
 #include "disk.h"
 #include "keyboard.h"
+#include "keydef.h"
 #include "memory.h"
 #include "voice.h"
 #include "graph.h"
 
 extern void OSD_SetConfigPath(const std::string& path);
 
-// CSCP仮想キーコード(VK_*)からPC6001VXのPCKEYsymへの簡易変換テーブル
-static PCKEYsym cscp_vk_to_pckey(int vk)
+// CSCP仮想キーコード(VK_*)からPC6001VXのP6KEYsymへの直接変換
+static P6KEYsym cscp_vk_to_p6key(int vk)
 {
-	if (vk >= 'A' && vk <= 'Z') return (PCKEYsym)(KVC_a + (vk - 'A'));
-	if (vk >= '0' && vk <= '9') return (PCKEYsym)(KVC_0 + (vk - '0'));
+	if (vk >= 'A' && vk <= 'Z') return (P6KEYsym)(KP6_A + (vk - 'A'));
+	if (vk >= '1' && vk <= '9') return (P6KEYsym)(KP6_1 + (vk - '1'));
+	if (vk == '0') return KP6_0;
+
 	switch (vk) {
-	case 0x08: return KVC_BACKSPACE;
-	case 0x09: return KVC_TAB;
-	case 0x0D: return KVC_RETURN;
-	case 0x10: return KVC_LSHIFT;
-	case 0x11: return KVC_LCTRL;
-	case 0x12: return KVC_LALT;
-	case 0x1B: return KVC_ESCAPE;
-	case 0x20: return KVC_SPACE;
-	case 0x21: return KVC_PAGEUP;
-	case 0x22: return KVC_PAGEDOWN;
-	case 0x23: return KVC_END;
-	case 0x24: return KVC_HOME;
-	case 0x25: return KVC_LEFT;
-	case 0x26: return KVC_UP;
-	case 0x27: return KVC_RIGHT;
-	case 0x28: return KVC_DOWN;
-	case 0x2D: return KVC_INSERT;
-	case 0x2E: return KVC_DELETE;
-	case 0x70: return KVC_F1;
-	case 0x71: return KVC_F2;
-	case 0x72: return KVC_F3;
-	case 0x73: return KVC_F4;
-	case 0x74: return KVC_F5;
-	case 0xBA: return KVC_COLON;
-	case 0xBB: return KVC_SEMICOLON;
-	case 0xBC: return KVC_COMMA;
-	case 0xBD: return KVC_MINUS;
-	case 0xBE: return KVC_PERIOD;
-	case 0xBF: return KVC_SLASH;
-	case 0xC0: return KVC_AT;
-	case 0xDB: return KVC_LBRACKET;
-	case 0xDC: return KVC_YEN;
-	case 0xDD: return KVC_RBRACKET;
-	case 0xDE: return KVC_CARET;
-	case 0xE2: return KVC_UNDERSCORE;
-	default:   return KVC_UNKNOWN;
+	case 0x08: return KP6_DEL;        // BackSpace -> DEL
+	case 0x09: return KP6_TAB;
+	case 0x0D: return KP6_RETURN;
+	case 0x10: return KP6_SHIFT;
+	case 0x11: return KP6_CTRL;
+	case 0x12: return KP6_GRAPH;
+	case 0x13: return KP6_STOP;
+	case 0x14: return KP6_CAPS;
+	case 0x1B: return KP6_ESC;
+	case 0x20: return KP6_SPACE;
+	case 0x21: return KP6_PAGE;
+	case 0x22: return KP6_MODE;
+	case 0x24: return KP6_HOME;
+	case 0x25: return KP6_LEFT;
+	case 0x26: return KP6_UP;
+	case 0x27: return KP6_RIGHT;
+	case 0x28: return KP6_DOWN;
+	case 0x2D: return KP6_INS;
+	case 0x2E: return KP6_DEL;
+	case 0x70: return KP6_F1;
+	case 0x71: return KP6_F2;
+	case 0x72: return KP6_F3;
+	case 0x73: return KP6_F4;
+	case 0x74: return KP6_F5;
+	case 0xBA: return KP6_COLON;
+	case 0xBB: return KP6_SEMICOLON;
+	case 0xBC: return KP6_COMMA;
+	case 0xBD: return KP6_MINUS;
+	case 0xBE: return KP6_PERIOD;
+	case 0xBF: return KP6_SLASH;
+	case 0xC0: return KP6_AT;
+	case 0xDB: return KP6_LBRACKET;
+	case 0xDC: return KP6_YEN;
+	case 0xDD: return KP6_RBRACKET;
+	case 0xDE: return KP6_CARET;
+	case 0xE2: return KP6_UNDERSCORE;
+	default:   return KP6_UNKNOWN;
 	}
 }
 
@@ -142,37 +146,36 @@ void VM::sync_input()
 	// キーボード同期
 	const uint8_t* key_buf = emu->get_key_buffer();
 	if (key_buf) {
-		bool shift = (key_buf[0x10] != 0);
-		bool ctrl  = (key_buf[0x11] != 0);
-		bool graph = (key_buf[0x12] != 0);
 		for (int vk = 1; vk < 256; vk++) {
 			uint8_t cur = key_buf[vk] ? 1 : 0;
 			if (cur != prev_key_status[vk]) {
 				prev_key_status[vk] = cur;
-				PCKEYsym sym = cscp_vk_to_pckey(vk);
-				if (sym != KVC_UNKNOWN) {
-					p6vm->key->UpdateKey(sym, cur != 0, shift, ctrl, graph);
+				P6KEYsym sym = cscp_vk_to_p6key(vk);
+				if (sym != KP6_UNKNOWN) {
+					p6vm->key->UpdateMatrixP6Key(sym, cur != 0);
 				}
 			}
 		}
 	}
 
-	// ジョイスティック同期 (Port 1 & 2)
+	// ジョイスティック同期 (PC6001VX仕様: 1=OFF, 0=ON, bit0:下 bit1:上 bit2:左 bit3:右 bit4:ボタン1 bit5:ボタン2)
 	const uint32_t* joy_buf = emu->get_joy_buffer();
 	if (joy_buf) {
-		for (int port = 0; port < 2; port++) {
-			uint32_t j = joy_buf[port];
-			if (j != prev_joy_status[port]) {
-				prev_joy_status[port] = j;
-				BYTE dir = 0;
-				if (j & 0x01) dir |= 0x01; // UP
-				if (j & 0x02) dir |= 0x02; // DOWN
-				if (j & 0x04) dir |= 0x04; // LEFT
-				if (j & 0x08) dir |= 0x08; // RIGHT
-				if (j & 0x10) dir |= 0x10; // TRIG A (Z)
-				if (j & 0x20) dir |= 0x20; // TRIG B (X)
-				p6vm->key->SetJoyState(port, dir);
+		if (joy_buf[0] != prev_joy_status[0] || joy_buf[1] != prev_joy_status[1]) {
+			prev_joy_status[0] = joy_buf[0];
+			prev_joy_status[1] = joy_buf[1];
+
+			BYTE joy_out[2] = { 0xff, 0xff };
+			for (int port = 0; port < 2; port++) {
+				uint32_t j = joy_buf[port];
+				if (j & 0x02) joy_out[port] &= ~0x01; // DOWN -> bit0
+				if (j & 0x01) joy_out[port] &= ~0x02; // UP   -> bit1
+				if (j & 0x04) joy_out[port] &= ~0x04; // LEFT -> bit2
+				if (j & 0x08) joy_out[port] &= ~0x08; // RIGHT-> bit3
+				if (j & 0x10) joy_out[port] &= ~0x10; // TRIG1-> bit4
+				if (j & 0x20) joy_out[port] &= ~0x20; // TRIG2-> bit5
 			}
+			p6vm->key->UpdateMatrixJoy(joy_out[0], joy_out[1]);
 		}
 	}
 }
@@ -223,7 +226,6 @@ void VM::draw_screen()
 			int sx = (x * src_w) / SCREEN_WIDTH;
 			if (sx >= src_w) sx = src_w - 1;
 			DWORD col = VSurface::GetColor(src_line[sx]);
-			// ARGB -> CSCP scrntype_t (RGBA / RGB)
 			uint8_t r = (col >> 16) & 0xff;
 			uint8_t g = (col >> 8) & 0xff;
 			uint8_t b = col & 0xff;
@@ -342,7 +344,6 @@ void VM::push_fast_rewind(int drv) { if (p6vm && p6vm->cmtl) p6vm->cmtl->Rewind(
 void VM::open_floppy_disk(int drv, const _TCHAR* file_path, int bank)
 {
 	if (p6vm && p6vm->disk && file_path) {
-		// FDD未接続状態からディスク挿入時はドライブ有効化＆再接続
 		if (p6cfg && p6cfg->GetValue(CV_FDDrive) == 0) {
 			p6cfg->SetValue(CV_FDDrive, 1);
 			p6vm->Init(p6cfg);
