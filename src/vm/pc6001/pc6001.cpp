@@ -342,8 +342,21 @@ uint16_t* VM::create_sound(int* extra_frames)
 
 	snd_buf.resize(sound_samples * 2);
 	p6vm->psg->SoundUpdate(sound_samples);
+	if (p6vm->cmtl) {
+		p6vm->cmtl->SoundUpdate(sound_samples);
+	}
+	if (p6vm->voice) {
+		p6vm->voice->SoundUpdate(sound_samples);
+	}
+
 	for (int i = 0; i < sound_samples; i++) {
 		int sample = (p6vm->psg->ReadySize() > 0) ? p6vm->psg->Get() : 0;
+		if (p6vm->cmtl && p6vm->cmtl->ReadySize() > 0) {
+			sample += p6vm->cmtl->Get();
+		}
+		if (p6vm->voice && p6vm->voice->ReadySize() > 0) {
+			sample += p6vm->voice->Get();
+		}
 		if (sample > 32767) sample = 32767;
 		if (sample < -32768) sample = -32768;
 		uint16_t u16 = (uint16_t)(int16_t)sample;
@@ -364,18 +377,27 @@ void VM::set_sound_device_volume(int ch, int decibel_l, int decibel_r)
 
 void VM::open_cart(int drv, const _TCHAR* file_path)
 {
-	if (p6vm && p6vm->mem && file_path) {
+	vm_log("open_cart: drv=%d path=%s", drv, file_path ? file_path : "(null)");
+	if (p6vm && p6vm->mem && p6cfg && file_path) {
+		// 標準ROMカートリッジ(EXC6005)としてスロットを有効化してからROMをマウント
+		p6vm->mem->MountExtCart(EXC6005, p6cfg->GetValue(CF_RomPath), false);
 		if (p6vm->mem->MountExtRom(file_path)) {
 			s_cart_inserted = true;
+			vm_log("open_cart: MountExtRom SUCCEEDED -> Resetting VM");
+			p6vm->Reset();
+		} else {
+			vm_log("open_cart: MountExtRom FAILED! err=%d (%s)", (int)Error::GetError(), Error::GetErrorText().c_str());
 		}
 	}
 }
 
 void VM::close_cart(int drv)
 {
-	if (p6vm && p6vm->mem) {
+	if (p6vm && p6vm->mem && p6cfg) {
 		p6vm->mem->UnmountExtRom();
+		p6vm->mem->MountExtCart(0, p6cfg->GetValue(CF_RomPath), false);
 		s_cart_inserted = false;
+		p6vm->Reset();
 	}
 }
 
@@ -386,8 +408,13 @@ bool VM::is_cart_inserted(int drv)
 
 void VM::play_tape(int drv, const _TCHAR* file_path)
 {
+	vm_log("play_tape: drv=%d path=%s", drv, file_path ? file_path : "(null)");
 	if (p6vm && p6vm->cmtl && file_path) {
-		p6vm->cmtl->Mount(file_path);
+		if (p6vm->cmtl->Mount(file_path)) {
+			vm_log("play_tape: CMTL::Mount SUCCEEDED!");
+		} else {
+			vm_log("play_tape: CMTL::Mount FAILED! err=%d (%s)", (int)Error::GetError(), Error::GetErrorText().c_str());
+		}
 	}
 }
 
