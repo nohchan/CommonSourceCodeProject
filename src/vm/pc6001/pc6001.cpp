@@ -384,32 +384,33 @@ void VM::set_sound_device_volume(int ch, int decibel_l, int decibel_r)
 void VM::open_cart(int drv, const _TCHAR* file_path)
 {
 	vm_log("open_cart: drv=%d path=%s", drv, file_path ? file_path : "(null)");
-	if (p6vm && p6cfg && file_path) {
+	if (p6vm && p6vm->mem && p6cfg && file_path) {
 		p6cfg->SetValue(CV_ExCartridge, EXC6005);
 		p6cfg->SetValue(CF_ExtRom, std::string(file_path));
-		if (p6vm->Init(p6cfg)) {
-			if (p6vm->psg) {
-				int pclock = (p6vm->GetCPUClock() > 4000000) ? 4055040 : 3993600;
-				p6vm->psg->Init(pclock, sound_rate);
+		if (p6vm->mem->MountExtCart(EXC6005, p6cfg->GetValue(CF_RomPath), false) &&
+		    p6vm->mem->MountExtRom(file_path)) {
+			// I/Oバスに拡張カートリッジのポートを再登録
+			if (p6vm->iom) {
+				p6vm->iom->Connect(p6vm->mem, p6vm->mem->GetDeviceConnector());
 			}
 			s_cart_inserted = true;
-			vm_log("open_cart: Init(EXC6005) SUCCEEDED -> Resetting VM");
+			vm_log("open_cart: MountExtCart+MountExtRom SUCCEEDED -> Resetting VM");
 			p6vm->Reset();
 		} else {
-			vm_log("open_cart: Init(EXC6005) FAILED! err=%d (%s)", (int)Error::GetError(), Error::GetErrorText().c_str());
+			vm_log("open_cart: FAILED! err=%d (%s)", (int)Error::GetError(), Error::GetErrorText().c_str());
 		}
 	}
 }
 
 void VM::close_cart(int drv)
 {
-	if (p6vm && p6cfg) {
+	if (p6vm && p6vm->mem && p6cfg) {
 		p6cfg->SetValue(CV_ExCartridge, 0);
 		p6cfg->SetValue(CF_ExtRom, std::string(""));
-		p6vm->Init(p6cfg);
-		if (p6vm->psg) {
-			int pclock = (p6vm->GetCPUClock() > 4000000) ? 4055040 : 3993600;
-			p6vm->psg->Init(pclock, sound_rate);
+		p6vm->mem->UnmountExtRom();
+		p6vm->mem->MountExtCart(0, p6cfg->GetValue(CF_RomPath), false);
+		if (p6vm->iom) {
+			p6vm->iom->Connect(p6vm->mem, p6vm->mem->GetDeviceConnector());
 		}
 		s_cart_inserted = false;
 		p6vm->Reset();

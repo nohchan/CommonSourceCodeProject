@@ -31,7 +31,7 @@
 
 // device informations for win32
 #define USE_CART		1
-#define USE_TAPE		2
+#define USE_TAPE		1
 #define USE_FLOPPY_DISK		2
 #define USE_AUTO_KEY		6
 #define USE_AUTO_KEY_RELEASE	10
