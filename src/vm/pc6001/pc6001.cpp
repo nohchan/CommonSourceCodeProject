@@ -161,7 +161,7 @@ VM::VM(EMU* parent_emu) : VM_TEMPLATE(parent_emu)
 	}
 
 	if (!p6vm->Init(p6cfg)) {
-		vm_log("p6vm->Init FAILED! err=%d (%s)", (int)Error::GetError(), Error::GetErrorText());
+		vm_log("p6vm->Init FAILED! err=%d (%s)", (int)Error::GetError(), Error::GetErrorText().c_str());
 	} else {
 		vm_log("p6vm->Init SUCCEEDED!");
 		p6vm->Reset();
