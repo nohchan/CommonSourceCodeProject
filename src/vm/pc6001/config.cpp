@@ -601,44 +601,11 @@ CFG6::~CFG6( void )
 /////////////////////////////////////////////////////////////////////////////
 bool CFG6::Init( void )
 {
-	// INIオブジェクト初期化
+	// INIオブジェクト初期化（ファイルは作成・読込しない）
 	cIni::Init();
-	
-	try{
-		// INIファイルがないならデフォルトで作成
-		if( !OSD_FileExist( IniPath ) ){
-			std::fstream fs;
-			
-			if( !OSD_FSopen( fs, IniPath, std::ios_base::out ) ){
-				throw Error::IniWriteFailed;
-			}
-			
-			// タイトル行を出力して一旦閉じる
-			fs << GetText( TINI_TITLE ) << std::endl;
-			fs.close();
-			
-			// INIファイルを開く
-			if( !cIni::Read( IniPath ) ){
-				throw Error::IniDefault;
-			}
-			InitIni( true );	// INIオブジェクト初期値設定(全項目上書き)
-			cIni::Write();
-		}else{
-			// INIファイルを開く
-			if( !cIni::Read( IniPath ) ){
-				throw Error::IniDefault;
-			}
-			InitIni( false );	// INIオブジェクト初期値設定(不足分のみ追加)
-		}
-	}
-	catch( Error::Errno i ){	// 例外発生
-		Error::SetError( i );
-		return false;
-	}
-	
+	InitIni( true );
 	return true;
 }
-
 
 /////////////////////////////////////////////////////////////////////////////
 // INIファイル書込み
@@ -648,9 +615,11 @@ bool CFG6::Init( void )
 /////////////////////////////////////////////////////////////////////////////
 bool CFG6::Write( void )
 {
-	// INIファイルに書込み
-	return cIni::Write();
+	// pc6001v.ini は保存しない
+	return true;
 }
+
+
 
 
 /////////////////////////////////////////////////////////////////////////////

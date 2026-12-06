@@ -15,6 +15,34 @@
 #include "voice.h"
 #include "graph.h"
 
+// ファイル先頭の #include 群の下に追加
+#ifdef __ANDROID__
+#include <android/log.h>
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "PC6001VX", __VA_ARGS__)
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "PC6001VX", __VA_ARGS__)
+#else
+#define LOGI(...)
+#define LOGE(...)
+#endif
+// pc6001.cpp の #include 群の下に追加
+#include <cstdarg>
+#include "error.h"
+
+static std::string g_log_file_path;
+
+static void vm_log(const char* fmt, ...)
+{
+	if (g_log_file_path.empty()) return;
+	FILE* fp = std::fopen(g_log_file_path.c_str(), "a");
+	if (!fp) return;
+	va_list ap;
+	va_start(ap, fmt);
+	std::vfprintf(fp, fmt, ap);
+	std::fprintf(fp, "\n");
+	va_end(ap);
+	std::fclose(fp);
+}
+
 extern void OSD_SetConfigPath(const std::string& path);
 
 // CSCP仮想キーコード(VK_*)からPC6001VXのP6KEYsymへの直接変換
@@ -75,6 +103,17 @@ VM::VM(EMU* parent_emu) : VM_TEMPLATE(parent_emu)
 	// ROMディレクトリパスを設定
 	const _TCHAR* app_path = get_application_path();
 	std::string rom_dir = app_path ? app_path : "/storage/emulated/0/Download/emulator/pc6001mk2ROM/";
+	if (!rom_dir.empty() && rom_dir.back() != '/') rom_dir += '/';
+
+	g_log_file_path = rom_dir + "debug_log.txt";
+	// 起動時にログファイルをリセット
+	if (FILE* fp = std::fopen(g_log_file_path.c_str(), "w")) {
+		std::fprintf(fp, "=== PC6001VX Android Boot Log ===\n");
+		std::fclose(fp);
+	}
+	vm_log("app_path = %s", app_path ? app_path : "(null)");
+	vm_log("rom_dir  = %s", rom_dir.c_str());
+
 	OSD_SetConfigPath(rom_dir);
 	OSD_Init();
 
@@ -121,8 +160,13 @@ VM::VM(EMU* parent_emu) : VM_TEMPLATE(parent_emu)
 		VSurface::SetColor(i, COL2DW(c));
 	}
 
-	p6vm->Init(p6cfg);
-	p6vm->Reset();
+	if (!p6vm->Init(p6cfg)) {
+		vm_log("p6vm->Init FAILED! err=%d (%s)", (int)Error::GetError(), Error::GetErrorText());
+	} else {
+		vm_log("p6vm->Init SUCCEEDED!");
+		p6vm->Reset();
+		vm_log("p6vm->Reset done.");
+	}
 }
 
 VM::~VM()
@@ -207,10 +251,20 @@ void VM::draw_screen()
 {
 	if (!p6vm || !p6vm->vdg || !emu) return;
 
+	// ★VRAMからバックバッファ(GetPixels)へ描画を実行
+	p6vm->vdg->UpdateBackBuf();
+
 	int src_w = p6vm->vdg->Width();
 	int src_h = p6vm->vdg->Height();
 	int pitch = p6vm->vdg->Pitch();
 	const std::vector<BYTE>& pix = p6vm->vdg->GetPixels();
+
+	static bool s_logged_screen = false;
+	if (!s_logged_screen) {
+		s_logged_screen = true;
+		vm_log("draw_screen first call: src_w=%d src_h=%d pitch=%d pix.size=%zu SCREEN=%dx%d",
+		       src_w, src_h, pitch, pix.size(), SCREEN_WIDTH, SCREEN_HEIGHT);
+	}
 
 	if (pix.empty() || src_w <= 0 || src_h <= 0) return;
 
