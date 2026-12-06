@@ -29,6 +29,14 @@
 #include <cstdarg>
 #include "error.h"
 
+// ファイル先頭付近に追加
+#include <chrono>
+#include <thread>
+
+static bool s_cart_inserted = false;
+static bool s_tape_recording = false;
+static bool s_need_reset = false;
+
 static std::string g_log_file_path;
 
 static void vm_log(const char* fmt, ...)
@@ -258,6 +266,25 @@ void VM::run()
 {
 	if (!p6vm) return;
 
+	// フレーム開始時刻を記録（60fps = 16666us ペース維持用）
+	static auto next_frame_time = std::chrono::steady_clock::now();
+	auto now = std::chrono::steady_clock::now();
+	if (now - next_frame_time > std::chrono::milliseconds(100)) {
+		next_frame_time = now;
+	}
+
+	// カートリッジ装着・取り外し直後の安全なリセット実行
+	if (s_need_reset) {
+		s_need_reset = false;
+		memset(prev_key_status, 0, sizeof(prev_key_status));
+		memset(prev_joy_status, 0, sizeof(prev_joy_status));
+		if (p6vm->key) {
+			p6vm->key->UpdateMatrixJoy(0xff, 0xff);
+		}
+		p6vm->Reset();
+		vm_log("VM::run: executed deferred Reset()");
+	}
+
 	sync_input();
 
 	// 1フレーム分のクロック実行 (約 3.9936MHz / 60fps = 66560 clocks)
@@ -270,6 +297,13 @@ void VM::run()
 		executed += clk;
 	}
 	p6vm->EventOnVSYNC();
+
+	// 実機速度(60fps)に合わせるウェイト
+	next_frame_time += std::chrono::microseconds(1000000 / FRAMES_PER_SEC);
+	now = std::chrono::steady_clock::now();
+	if (next_frame_time > now) {
+		std::this_thread::sleep_until(next_frame_time);
+	}
 }
 
 double VM::get_frame_rate()
@@ -327,16 +361,32 @@ void VM::draw_screen()
 	}
 }
 
-static bool s_cart_inserted = false;
-static bool s_tape_recording = false;
+//static bool s_cart_inserted = false;
+//static bool s_tape_recording = false;
 
 void VM::initialize_sound(int rate, int samples)
 {
 	sound_rate = rate;
 	sound_samples = samples;
-	if (p6vm && p6vm->psg) {
-		int pclock = (p6vm->GetCPUClock() > 4000000) ? 4055040 : 3993600;
-		p6vm->psg->Init(pclock, rate);
+	vm_log("initialize_sound: rate=%d samples=%d", rate, samples);
+	if (p6cfg) {
+		p6cfg->SetValue(CV_SampleRate, rate);
+		p6cfg->SetValue(CV_MasterVol, 100);
+		p6cfg->SetValue(CV_PsgVolume, 100);
+		p6cfg->SetValue(CV_VoiceVolume, 100);
+		p6cfg->SetValue(CV_TapeVolume, 50);
+	}
+	if (p6vm) {
+		if (p6vm->psg) {
+			int pclock = (p6vm->GetCPUClock() > 4000000) ? 4055040 : 3993600;
+			p6vm->psg->Init(pclock, rate);
+		}
+		if (p6vm->voice) {
+			p6vm->voice->Init(rate);
+		}
+		if (p6vm->cmtl) {
+			p6vm->cmtl->Init(rate);
+		}
 	}
 }
 
@@ -355,6 +405,9 @@ uint16_t* VM::create_sound(int* extra_frames)
 		p6vm->voice->SoundUpdate(sound_samples);
 	}
 
+	static int s_snd_log_count = 0;
+	int max_abs = 0;
+
 	for (int i = 0; i < sound_samples; i++) {
 		int sample = (p6vm->psg->ReadySize() > 0) ? p6vm->psg->Get() : 0;
 		if (p6vm->cmtl && p6vm->cmtl->ReadySize() > 0) {
@@ -363,11 +416,17 @@ uint16_t* VM::create_sound(int* extra_frames)
 		if (p6vm->voice && p6vm->voice->ReadySize() > 0) {
 			sample += p6vm->voice->Get();
 		}
+		if (std::abs(sample) > max_abs) max_abs = std::abs(sample);
 		if (sample > 32767) sample = 32767;
 		if (sample < -32768) sample = -32768;
 		uint16_t u16 = (uint16_t)(int16_t)sample;
 		snd_buf[i * 2]     = u16;
 		snd_buf[i * 2 + 1] = u16;
+	}
+
+	if (s_snd_log_count < 5 && max_abs > 0) {
+		s_snd_log_count++;
+		vm_log("create_sound: non-zero audio max_abs=%d (samples=%d)", max_abs, sound_samples);
 	}
 	return snd_buf.data();
 }
@@ -389,13 +448,12 @@ void VM::open_cart(int drv, const _TCHAR* file_path)
 		p6cfg->SetValue(CF_ExtRom, std::string(file_path));
 		if (p6vm->mem->MountExtCart(EXC6005, p6cfg->GetValue(CF_RomPath), false) &&
 		    p6vm->mem->MountExtRom(file_path)) {
-			// I/Oバスに拡張カートリッジのポートを再登録
 			if (p6vm->iom) {
 				p6vm->iom->Connect(p6vm->mem, p6vm->mem->GetDeviceConnector());
 			}
 			s_cart_inserted = true;
-			vm_log("open_cart: MountExtCart+MountExtRom SUCCEEDED -> Resetting VM");
-			p6vm->Reset();
+			s_need_reset = true;
+			vm_log("open_cart: MountExtCart+MountExtRom SUCCEEDED -> scheduled Reset");
 		} else {
 			vm_log("open_cart: FAILED! err=%d (%s)", (int)Error::GetError(), Error::GetErrorText().c_str());
 		}
@@ -413,7 +471,7 @@ void VM::close_cart(int drv)
 			p6vm->iom->Connect(p6vm->mem, p6vm->mem->GetDeviceConnector());
 		}
 		s_cart_inserted = false;
-		p6vm->Reset();
+		s_need_reset = true;
 	}
 }
 
