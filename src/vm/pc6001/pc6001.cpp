@@ -195,6 +195,7 @@ void VM::sync_input()
 			if (cur != prev_key_status[vk]) {
 				prev_key_status[vk] = cur;
 				P6KEYsym sym = cscp_vk_to_p6key(vk);
+				vm_log("key event: vk=0x%02X -> P6Key=%d (%s)", vk, (int)sym, cur ? "DOWN" : "UP");
 				if (sym != KP6_UNKNOWN) {
 					p6vm->key->UpdateMatrixP6Key(sym, cur != 0);
 				}
@@ -208,6 +209,7 @@ void VM::sync_input()
 		if (joy_buf[0] != prev_joy_status[0] || joy_buf[1] != prev_joy_status[1]) {
 			prev_joy_status[0] = joy_buf[0];
 			prev_joy_status[1] = joy_buf[1];
+			vm_log("joy event: joy0=0x%08X joy1=0x%08X", joy_buf[0], joy_buf[1]);
 
 			BYTE joy_out[2] = { 0xff, 0xff };
 			for (int port = 0; port < 2; port++) {
@@ -221,6 +223,37 @@ void VM::sync_input()
 			}
 			p6vm->key->UpdateMatrixJoy(joy_out[0], joy_out[1]);
 		}
+	}
+
+	// ★ここが重要：マトリクス変化をスキャンしてサブCPU(8049)へキー割込みを発行する
+	p6vm->key->ScanMatrix();
+}
+
+void VM::key_down(int code, bool repeat)
+{
+	if (!p6vm || !p6vm->key) return;
+	if (code > 0 && code < 256) {
+		prev_key_status[code] = 1;
+	}
+	P6KEYsym sym = cscp_vk_to_p6key(code);
+	vm_log("VM::key_down: code=0x%02X -> P6Key=%d", code, (int)sym);
+	if (sym != KP6_UNKNOWN) {
+		p6vm->key->UpdateMatrixP6Key(sym, true);
+		p6vm->key->ScanMatrix();
+	}
+}
+
+void VM::key_up(int code)
+{
+	if (!p6vm || !p6vm->key) return;
+	if (code > 0 && code < 256) {
+		prev_key_status[code] = 0;
+	}
+	P6KEYsym sym = cscp_vk_to_p6key(code);
+	vm_log("VM::key_up: code=0x%02X -> P6Key=%d", code, (int)sym);
+	if (sym != KP6_UNKNOWN) {
+		p6vm->key->UpdateMatrixP6Key(sym, false);
+		p6vm->key->ScanMatrix();
 	}
 }
 

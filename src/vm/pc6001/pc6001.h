@@ -70,6 +70,9 @@ public:
 	void run();
 	double get_frame_rate();
 
+	void key_down(int code, bool repeat) override;
+	void key_up(int code) override;
+
 	// debugger
 	DEVICE* get_cpu(int index) { return nullptr; }
 
