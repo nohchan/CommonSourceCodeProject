@@ -376,17 +376,9 @@ void VM::initialize_sound(int rate, int samples)
 		p6cfg->SetValue(CV_VoiceVolume, 100);
 		p6cfg->SetValue(CV_TapeVolume, 50);
 	}
-	if (p6vm) {
-		if (p6vm->psg) {
-			int pclock = (p6vm->GetCPUClock() > 4000000) ? 4055040 : 3993600;
-			p6vm->psg->Init(pclock, rate);
-		}
-		if (p6vm->voice) {
-			p6vm->voice->Init(rate);
-		}
-		if (p6vm->cmtl) {
-			p6vm->cmtl->Init(rate);
-		}
+	if (p6vm && p6vm->psg) {
+		int pclock = (p6vm->GetCPUClock() > 4000000) ? 4055040 : 3993600;
+		p6vm->psg->Init(pclock, rate);
 	}
 }
 
