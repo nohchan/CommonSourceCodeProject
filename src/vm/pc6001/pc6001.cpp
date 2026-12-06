@@ -2,6 +2,7 @@
 #include "../../emu.h"
 #include "../../config.h"
 
+#include "pc6001v.h"
 #include "osd.h"
 #include "config.h"
 #include "p6vm.h"
