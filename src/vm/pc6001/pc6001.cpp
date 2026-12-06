@@ -237,10 +237,8 @@ void VM::key_down(int code, bool repeat)
 		prev_key_status[code] = 1;
 	}
 	P6KEYsym sym = cscp_vk_to_p6key(code);
-	vm_log("VM::key_down: code=0x%02X -> P6Key=%d", code, (int)sym);
 	if (sym != KP6_UNKNOWN) {
 		p6vm->key->UpdateMatrixP6Key(sym, true);
-		p6vm->key->ScanMatrix();
 	}
 }
 
@@ -251,10 +249,8 @@ void VM::key_up(int code)
 		prev_key_status[code] = 0;
 	}
 	P6KEYsym sym = cscp_vk_to_p6key(code);
-	vm_log("VM::key_up: code=0x%02X -> P6Key=%d", code, (int)sym);
 	if (sym != KP6_UNKNOWN) {
 		p6vm->key->UpdateMatrixP6Key(sym, false);
-		p6vm->key->ScanMatrix();
 	}
 }
 
@@ -293,13 +289,6 @@ void VM::draw_screen()
 	int pitch = p6vm->vdg->Pitch();
 	const std::vector<BYTE>& pix = p6vm->vdg->GetPixels();
 
-	static bool s_logged_screen = false;
-	if (!s_logged_screen) {
-		s_logged_screen = true;
-		vm_log("draw_screen first call: src_w=%d src_h=%d pitch=%d pix.size=%zu SCREEN=%dx%d",
-		       src_w, src_h, pitch, pix.size(), SCREEN_WIDTH, SCREEN_HEIGHT);
-	}
-
 	if (pix.empty() || src_w <= 0 || src_h <= 0) return;
 
 	for (int y = 0; y < SCREEN_HEIGHT; y++) {
@@ -318,6 +307,22 @@ void VM::draw_screen()
 			uint8_t g = (col >> 8) & 0xff;
 			uint8_t b = col & 0xff;
 			dst[x] = RGB_COLOR(r, g, b);
+		}
+	}
+
+	static bool s_logged_screen = false;
+	if (!s_logged_screen) {
+		s_logged_screen = true;
+		vm_log("draw_screen first call: src_w=%d src_h=%d pitch=%d pix.size=%zu SCREEN=%dx%d",
+		       src_w, src_h, pitch, pix.size(), SCREEN_WIDTH, SCREEN_HEIGHT);
+		// 使われているパレット番号(0-255)を収集してログ出力
+		bool used[256] = { false };
+		for (BYTE b : pix) used[b] = true;
+		for (int i = 0; i < 256; i++) {
+			if (used[i]) {
+				DWORD c = VSurface::GetColor(i);
+				vm_log("  palette[%d] = 0x%08X", i, (unsigned int)c);
+			}
 		}
 	}
 }
@@ -379,24 +384,33 @@ void VM::set_sound_device_volume(int ch, int decibel_l, int decibel_r)
 void VM::open_cart(int drv, const _TCHAR* file_path)
 {
 	vm_log("open_cart: drv=%d path=%s", drv, file_path ? file_path : "(null)");
-	if (p6vm && p6vm->mem && p6cfg && file_path) {
-		// 標準ROMカートリッジ(EXC6005)としてスロットを有効化してからROMをマウント
-		p6vm->mem->MountExtCart(EXC6005, p6cfg->GetValue(CF_RomPath), false);
-		if (p6vm->mem->MountExtRom(file_path)) {
+	if (p6vm && p6cfg && file_path) {
+		p6cfg->SetValue(CV_ExCartridge, EXC6005);
+		p6cfg->SetValue(CF_ExtRom, std::string(file_path));
+		if (p6vm->Init(p6cfg)) {
+			if (p6vm->psg) {
+				int pclock = (p6vm->GetCPUClock() > 4000000) ? 4055040 : 3993600;
+				p6vm->psg->Init(pclock, sound_rate);
+			}
 			s_cart_inserted = true;
-			vm_log("open_cart: MountExtRom SUCCEEDED -> Resetting VM");
+			vm_log("open_cart: Init(EXC6005) SUCCEEDED -> Resetting VM");
 			p6vm->Reset();
 		} else {
-			vm_log("open_cart: MountExtRom FAILED! err=%d (%s)", (int)Error::GetError(), Error::GetErrorText().c_str());
+			vm_log("open_cart: Init(EXC6005) FAILED! err=%d (%s)", (int)Error::GetError(), Error::GetErrorText().c_str());
 		}
 	}
 }
 
 void VM::close_cart(int drv)
 {
-	if (p6vm && p6vm->mem && p6cfg) {
-		p6vm->mem->UnmountExtRom();
-		p6vm->mem->MountExtCart(0, p6cfg->GetValue(CF_RomPath), false);
+	if (p6vm && p6cfg) {
+		p6cfg->SetValue(CV_ExCartridge, 0);
+		p6cfg->SetValue(CF_ExtRom, std::string(""));
+		p6vm->Init(p6cfg);
+		if (p6vm->psg) {
+			int pclock = (p6vm->GetCPUClock() > 4000000) ? 4055040 : 3993600;
+			p6vm->psg->Init(pclock, sound_rate);
+		}
 		s_cart_inserted = false;
 		p6vm->Reset();
 	}
