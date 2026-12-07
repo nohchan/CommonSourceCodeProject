@@ -315,8 +315,8 @@ void VM::run()
 		s_tape_progress = (s_tape_progress + 1) % 100;
 	}
 
-	// 追いつき早送りを防ぎつつ、Androidの60Hz描画スレッドに余裕を持って間に合う間隔(15ms)で待機
-	auto target_end = frame_start + std::chrono::microseconds(15000);
+	// 1フレームあたり 16,000us (約60fps) に揃える
+	auto target_end = frame_start + std::chrono::microseconds(16000);
 	auto now = std::chrono::steady_clock::now();
 	if (target_end > now) {
 		std::this_thread::sleep_until(target_end);
@@ -613,8 +613,9 @@ uint32_t VM::is_floppy_disk_accessed()
 
 bool VM::is_frame_skippable()
 {
-	return true;
+	return false;
 }
+
 
 void VM::update_config() {}
 
