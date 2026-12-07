@@ -135,8 +135,8 @@ VM::VM(EMU* parent_emu) : VM_TEMPLATE(parent_emu)
 	p6cfg->SetValue(CF_DiskPath, rom_dir);
 	p6cfg->SetValue(CF_ExtRomPath, rom_dir);
 	p6cfg->SetValue(CB_CheckCRC, false);
-	p6cfg->SetValue(CB_TurboTAPE, false);
-	p6cfg->SetValue(CB_BoostUp, false);
+	p6cfg->SetValue(CB_TurboTAPE, true);
+	p6cfg->SetValue(CB_BoostUp, true);
 	p6cfg->SetValue(CV_SampleRate, sound_rate);
 	p6cfg->SetValue(CV_MasterVol, 100);
 	p6cfg->SetValue(CV_PsgVolume, 100);
