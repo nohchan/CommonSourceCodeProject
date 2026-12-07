@@ -208,6 +208,7 @@ VM::~VM()
 void VM::reset()
 {
 	if (p6vm) {
+		vm_log("VM::reset() called externally");
 		p6vm->Reset();
 	}
 }
@@ -355,8 +356,17 @@ void VM::run()
 		}
 	}
 
-	if (p6vm->cmtl && p6vm->cmtl->IsMount() && p6vm->cmtl->IsRelay()) {
-		s_tape_progress = (s_tape_progress + 1) % 100;
+	if (p6vm->cmtl && p6vm->cmtl->IsMount()) {
+		DWORD total = p6vm->cmtl->GetBetaSize();
+		int count = p6vm->cmtl->GetCount();
+		if (total > 0) {
+			int pct = (int)((int64_t)count * 100 / (int64_t)total);
+			s_tape_progress = std::max(0, std::min(99, pct));
+		} else {
+			s_tape_progress = 0;
+		}
+	} else {
+		s_tape_progress = 0;
 	}
 
 	// 前回フレーム完了時刻(描画時間込み)から 16,200us になるよう待機し、main.cpp側の描画スキップを防ぐ
@@ -622,7 +632,7 @@ bool VM::is_tape_recording(int drv)
 
 int VM::get_tape_position(int drv)
 {
-	return is_tape_playing(drv) ? s_tape_progress : 0;
+	return (p6vm && p6vm->cmtl && p6vm->cmtl->IsMount()) ? s_tape_progress : 0;
 }
 
 const _TCHAR* VM::get_tape_message(int drv)
@@ -633,7 +643,13 @@ const _TCHAR* VM::get_tape_message(int drv)
 void VM::push_play(int drv) {}
 void VM::push_stop(int drv) {}
 void VM::push_fast_forward(int drv) {}
-void VM::push_fast_rewind(int drv) { if (p6vm && p6vm->cmtl) { p6vm->cmtl->Rewind(); s_tape_progress = 0; } }
+void VM::push_fast_rewind(int drv)
+{
+	if (p6vm && p6vm->cmtl) {
+		p6vm->cmtl->Rewind();
+		s_tape_progress = 0;
+	}
+}
 
 void VM::open_floppy_disk(int drv, const _TCHAR* file_path, int bank)
 {
