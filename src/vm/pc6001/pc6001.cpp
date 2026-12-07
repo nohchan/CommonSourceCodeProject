@@ -36,6 +36,8 @@ static bool s_cart_inserted = false;
 static bool s_tape_recording = false;
 static bool s_need_reset = false;
 static int  s_tape_progress = 0;
+static int  s_key_hold_frames[256] = {0};
+static bool s_key_pending_up[256] = {false};
 
 static std::string g_log_file_path;
 
@@ -219,6 +221,13 @@ void VM::sync_input()
 	if (key_buf) {
 		for (int vk = 1; vk < 256; vk++) {
 			uint8_t cur = key_buf[vk] ? 1 : 0;
+			if (cur != 0) {
+				s_key_hold_frames[vk] = 3;
+				s_key_pending_up[vk] = false;
+			} else if (s_key_hold_frames[vk] > 0) {
+				cur = 1;
+			}
+
 			if (cur != prev_key_status[vk]) {
 				prev_key_status[vk] = cur;
 				P6KEYsym sym = cscp_vk_to_p6key(vk);
@@ -254,6 +263,8 @@ void VM::key_down(int code, bool repeat)
 	if (!p6vm || !p6vm->key) return;
 	if (code > 0 && code < 256) {
 		prev_key_status[code] = 1;
+		s_key_hold_frames[code] = 3;
+		s_key_pending_up[code] = false;
 	}
 	P6KEYsym sym = cscp_vk_to_p6key(code);
 	if (sym != KP6_UNKNOWN) {
@@ -266,6 +277,10 @@ void VM::key_up(int code)
 {
 	if (!p6vm || !p6vm->key) return;
 	if (code > 0 && code < 256) {
+		if (s_key_hold_frames[code] > 0) {
+			s_key_pending_up[code] = true;
+			return;
+		}
 		prev_key_status[code] = 0;
 	}
 	P6KEYsym sym = cscp_vk_to_p6key(code);
@@ -279,25 +294,38 @@ void VM::run()
 {
 	if (!p6vm) return;
 
-	auto frame_start = std::chrono::steady_clock::now();
+	using clock = std::chrono::steady_clock;
+	static auto last_frame_end = clock::now();
+	static auto fps_timer = clock::now();
+	static int  fps_counter = 0;
 
 	// カートリッジ装着・取り外し直後の安全なリセット実行
 	if (s_need_reset) {
 		s_need_reset = false;
 		memset(prev_key_status, 0, sizeof(prev_key_status));
 		memset(prev_joy_status, 0, sizeof(prev_joy_status));
+		memset(s_key_hold_frames, 0, sizeof(s_key_hold_frames));
+		memset(s_key_pending_up, 0, sizeof(s_key_pending_up));
 		p6vm->Reset();
 		if (p6vm->key) {
 			p6vm->key->UpdateMatrixJoy(0xff, 0xff);
 			p6vm->key->ScanMatrix();
 		}
+		last_frame_end = clock::now();
 		vm_log("VM::run: executed deferred Reset()");
 	}
 
 	// 1フレーム分のクロックを4分割して実行し、キー入力ポーリングの応答性を高める
-	int target_clocks = p6vm->GetCPUClock() / FRAMES_PER_SEC;
+	int cpu_clock = p6vm->GetCPUClock();
+	int target_clocks = cpu_clock / FRAMES_PER_SEC;
 	int step_clocks = target_clocks / 4;
 	int executed = 0;
+
+	static bool s_clock_logged = false;
+	if (!s_clock_logged) {
+		s_clock_logged = true;
+		vm_log("VM::run: cpu_clock=%d fps=%d target_clocks=%d", cpu_clock, (int)FRAMES_PER_SEC, target_clocks);
+	}
 
 	for (int slice = 0; slice < 4; slice++) {
 		sync_input();
@@ -311,15 +339,46 @@ void VM::run()
 	}
 	p6vm->EventOnVSYNC();
 
+	// キーの最小保持フレーム数をカウントダウンし、期限が来たら離す
+	for (int vk = 1; vk < 256; vk++) {
+		if (s_key_hold_frames[vk] > 0) {
+			s_key_hold_frames[vk]--;
+			if (s_key_hold_frames[vk] == 0 && s_key_pending_up[vk]) {
+				s_key_pending_up[vk] = false;
+				prev_key_status[vk] = 0;
+				P6KEYsym sym = cscp_vk_to_p6key(vk);
+				if (sym != KP6_UNKNOWN && p6vm->key) {
+					p6vm->key->UpdateMatrixP6Key(sym, false);
+					p6vm->key->ScanMatrix();
+				}
+			}
+		}
+	}
+
 	if (p6vm->cmtl && p6vm->cmtl->IsMount() && p6vm->cmtl->IsRelay()) {
 		s_tape_progress = (s_tape_progress + 1) % 100;
 	}
 
-	// 1フレームあたり 16,000us (約60fps) に揃える
-	auto target_end = frame_start + std::chrono::microseconds(16000);
-	auto now = std::chrono::steady_clock::now();
-	if (target_end > now) {
-		std::this_thread::sleep_until(target_end);
+	// 前回フレーム完了時刻(描画時間込み)から 16,666us (60fps) になるよう待機
+	auto now = clock::now();
+	auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(now - last_frame_end);
+	const auto frame_period = std::chrono::microseconds(1000000 / FRAMES_PER_SEC);
+	if (elapsed < frame_period) {
+		std::this_thread::sleep_for(frame_period - elapsed);
+	}
+	last_frame_end = clock::now();
+
+	// 実測FPSを最初の5秒間だけログ出力
+	fps_counter++;
+	auto fps_elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(last_frame_end - fps_timer).count();
+	if (fps_elapsed >= 1000) {
+		static int s_fps_log_count = 0;
+		if (s_fps_log_count < 5) {
+			s_fps_log_count++;
+			vm_log("Actual FPS = %d (elapsed=%lld ms)", fps_counter, (long long)fps_elapsed);
+		}
+		fps_counter = 0;
+		fps_timer = last_frame_end;
 	}
 }
 
