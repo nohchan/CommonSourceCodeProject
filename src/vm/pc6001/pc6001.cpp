@@ -187,7 +187,8 @@ VM::VM(EMU* parent_emu) : VM_TEMPLATE(parent_emu)
 		}
 		if (p6vm->cmtl) {
 			p6vm->cmtl->SetSampleRate(sound_rate, sound_samples * 4);
-			p6vm->cmtl->SetVolume(50);
+			bool tape_snd = (config.sound_tape_signal || config.sound_tape_voice || config.sound_noise_cmt);
+			p6vm->cmtl->SetVolume(tape_snd ? 50 : 0);
 		}
 		if (p6vm->voice) {
 			p6vm->voice->SetSampleRate(sound_rate, sound_samples * 4);
@@ -479,7 +480,8 @@ void VM::initialize_sound(int rate, int samples)
 		}
 		if (p6vm->cmtl) {
 			p6vm->cmtl->SetSampleRate(sound_rate, buf_samples);
-			p6vm->cmtl->SetVolume(50);
+			bool tape_snd = (config.sound_tape_signal || config.sound_tape_voice || config.sound_noise_cmt);
+			p6vm->cmtl->SetVolume(tape_snd ? 50 : 0);
 		}
 		if (p6vm->voice) {
 			p6vm->voice->SetSampleRate(sound_rate, buf_samples);
@@ -694,7 +696,17 @@ bool VM::is_frame_skippable()
 }
 
 
-void VM::update_config() {}
+void VM::update_config()
+{
+	if (p6vm && p6vm->cmtl) {
+		bool tape_snd = (config.sound_tape_signal || config.sound_tape_voice || config.sound_noise_cmt);
+		p6vm->cmtl->SetVolume(tape_snd ? 50 : 0);
+	}
+	if (p6cfg) {
+		bool tape_snd = (config.sound_tape_signal || config.sound_tape_voice || config.sound_noise_cmt);
+		p6cfg->SetValue(CV_TapeVolume, tape_snd ? 50 : 0);
+	}
+}
 
 bool VM::process_state(FILEIO* state_fio, bool loading)
 {
