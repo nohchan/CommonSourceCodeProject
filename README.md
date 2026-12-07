@@ -19,25 +19,26 @@
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="screenshots/x1_rootdir.jpg" alt="RootDir" valign="bottom"></td>
-    <td width="50%" align="center"><img src="screenshots/x1_subdir.jpg" alt="SubDir" valign="bottom"></td>
+    <td width="50%" align="center"><img src="screenshots/x1_rootdir.jpg" alt="RootDir"></td>
+    <td width="50%" align="center"><img src="screenshots/x1_subdir.jpg" alt="SubDir"></td>
   </tr>
   <tr>
     <td colspan="2" align="center">１クリックでルートとサブディレクトリを切り替えるゲーム選択画面（X1TurboZ画面）</td>
   </tr>
-  <tr><td colspan="2"></td></tr>
+</table>
+
+<table>
   <tr>
-    <td width="33%" align="center"><img src="screenshots/msx_Iligks_episode_IV.jpg" alt="Iligks" valign="bottom"></td>
-    <td width="33%" align="center"><img src="screenshots/P60_xevious.jpg" alt="Xevious" valign="bottom"></td>
-    <td width="33%" align="center"><img src="screenshots/p60mk2_mario.jpg" alt="Mario" valign="bottom"></td>
+    <td width="33%" align="center"><img src="screenshots/msx_Iligks_episode_IV.jpg" alt="Iligks"></td>
+    <td width="33%" align="center"><img src="screenshots/P60_xevious.jpg" alt="Xevious"></td>
+    <td width="33%" align="center"><img src="screenshots/p60mk2_mario.jpg" alt="Mario"></td>
   </tr>
   <tr>
     <td valign="top" width="33%" align="center">イリーガス EpisodeIV(MSX)</td>
     <td valign="top" width="33%" align="center">PC-6001 画面</td>
     <td valign="top" width="33%" align="center">PC-6001mk2 画面</td>
   </tr>
-  <tr><td colspan="3"></td></tr>
- </table>
+</table>
  <br>
 
 
