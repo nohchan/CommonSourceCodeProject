@@ -17,19 +17,6 @@
 #include "common.h"
 
 static P6VPATH g_config_path = "/storage/emulated/0/Download/emulator/pc6001mk2ROM/";
-
-// osd_android.cpp のファイル上部（g_config_path の下あたり）に追加
-static void write_debug_log(const std::string& msg) {
-	std::string log_path = g_config_path;
-	if (!log_path.empty() && log_path.back() != '/') log_path += '/';
-	log_path += "debug_log.txt";
-	FILE* fp = std::fopen(log_path.c_str(), "a");
-	if (fp) {
-		std::fprintf(fp, "%s\n", msg.c_str());
-		std::fclose(fp);
-	}
-}
-
 static auto g_start_time = std::chrono::steady_clock::now();
 
 void OSD_SetConfigPath(const std::string& path) {
@@ -161,13 +148,9 @@ static std::string resolve_case_path(const P6VPATH& path) {
 FILE* OSD_Fopen(const P6VPATH& path, const std::string& mode) {
 	if (mode.find('r') != std::string::npos) {
 		std::string real_path = resolve_case_path(path);
-		FILE* fp = std::fopen(real_path.c_str(), mode.c_str());
-		write_debug_log(std::string("Fopen(r): req=") + path + " -> real=" + real_path + (fp ? " [OK]" : " [FAIL]"));
-		return fp;
+		return std::fopen(real_path.c_str(), mode.c_str());
 	}
-	FILE* fp = std::fopen(path.c_str(), mode.c_str());
-	write_debug_log(std::string("Fopen(w): req=") + path + (fp ? " [OK]" : " [FAIL]"));
-	return fp;
+	return std::fopen(path.c_str(), mode.c_str());
 }
 
 bool OSD_FSopen(std::fstream& fs, const P6VPATH& path, const std::ios_base::openmode mode) {
@@ -291,4 +274,3 @@ bool OSD_EventState(EventType, EventState) { return true; }
 bool OSD_CreateFont(const P6VPATH&, const P6VPATH&, int) { return false; }
 bool OSD_SJIStoUTF8(std::string&) { return true; }
 bool OSD_UTF8toSJIS(std::string&) { return true; }
-

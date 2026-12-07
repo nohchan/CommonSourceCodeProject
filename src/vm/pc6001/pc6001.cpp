@@ -16,20 +16,9 @@
 #include "voice.h"
 #include "graph.h"
 #include "schedule.h"
-
-#ifdef __ANDROID__
-#include <android/log.h>
-#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "PC6001VX", __VA_ARGS__)
-#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "PC6001VX", __VA_ARGS__)
-#else
-#define LOGI(...)
-#define LOGE(...)
-#endif
-
-#include <cstdarg>
-#include <cmath>
-#include <algorithm>
 #include "error.h"
+
+#include <algorithm>
 #include <chrono>
 #include <thread>
 
@@ -37,23 +26,9 @@ static bool s_cart_inserted = false;
 static bool s_tape_recording = false;
 static bool s_need_reset = false;
 static int  s_tape_progress = 0;
+static int  s_sound_ptr = 0;
 static int  s_key_hold_frames[256] = {0};
 static bool s_key_pending_up[256] = {false};
-
-static std::string g_log_file_path;
-
-static void vm_log(const char* fmt, ...)
-{
-	if (g_log_file_path.empty()) return;
-	FILE* fp = std::fopen(g_log_file_path.c_str(), "a");
-	if (!fp) return;
-	va_list ap;
-	va_start(ap, fmt);
-	std::vfprintf(fp, fmt, ap);
-	std::fprintf(fp, "\n");
-	va_end(ap);
-	std::fclose(fp);
-}
 
 extern void OSD_SetConfigPath(const std::string& path);
 
@@ -117,14 +92,6 @@ VM::VM(EMU* parent_emu) : VM_TEMPLATE(parent_emu)
 	std::string rom_dir = app_path ? app_path : "/storage/emulated/0/Download/emulator/pc6001mk2ROM/";
 	if (!rom_dir.empty() && rom_dir.back() != '/') rom_dir += '/';
 
-	g_log_file_path = rom_dir + "debug_log.txt";
-	if (FILE* fp = std::fopen(g_log_file_path.c_str(), "w")) {
-		std::fprintf(fp, "=== PC6001VX Android Boot Log ===\n");
-		std::fclose(fp);
-	}
-	vm_log("app_path = %s", app_path ? app_path : "(null)");
-	vm_log("rom_dir  = %s", rom_dir.c_str());
-
 	OSD_SetConfigPath(rom_dir);
 	OSD_Init();
 
@@ -175,10 +142,7 @@ VM::VM(EMU* parent_emu) : VM_TEMPLATE(parent_emu)
 		VSurface::SetColor(i, COL2DW(c));
 	}
 
-	if (!p6vm->Init(p6cfg)) {
-		vm_log("p6vm->Init FAILED! err=%d (%s)", (int)Error::GetError(), Error::GetErrorText().c_str());
-	} else {
-		vm_log("p6vm->Init SUCCEEDED!");
+	if (p6vm->Init(p6cfg)) {
 		// サウンドデバイスの初期サンプルレートとバッファを事前確保
 		int pclock = (p6vm->GetCPUClock() > 4000000) ? 4055040 : 3993600;
 		if (p6vm->psg) {
@@ -196,7 +160,6 @@ VM::VM(EMU* parent_emu) : VM_TEMPLATE(parent_emu)
 			p6vm->voice->SetVolume(100);
 		}
 		p6vm->Reset();
-		vm_log("p6vm->Reset done.");
 	}
 }
 
@@ -210,7 +173,6 @@ VM::~VM()
 void VM::reset()
 {
 	if (p6vm) {
-		vm_log("VM::reset() called externally");
 		p6vm->Reset();
 	}
 }
@@ -299,8 +261,6 @@ void VM::run()
 
 	using clock = std::chrono::steady_clock;
 	static auto last_frame_end = clock::now();
-	static auto fps_timer = clock::now();
-	static int  fps_counter = 0;
 
 	// カートリッジ装着・取り外し直後の安全なリセット実行
 	if (s_need_reset) {
@@ -315,7 +275,6 @@ void VM::run()
 			p6vm->key->ScanMatrix();
 		}
 		last_frame_end = clock::now();
-		vm_log("VM::run: executed deferred Reset()");
 	}
 
 	// 1フレーム分のクロックを4分割して実行し、キー入力ポーリングの応答性を高める
@@ -338,7 +297,7 @@ void VM::run()
 	}
 	p6vm->evsc->ReVSYNC();
 
-	// 本家PC6001VX(EL6::SoundUpdate)と同様に、毎フレーム(1/60秒ごと)にPSG・CMT・音声合成を同期更新する
+	// 毎フレーム(1/60秒ごと)にPSG・CMT・音声合成を同期更新する
 	if (p6vm->psg) {
 		int size = p6vm->psg->SoundUpdate(0);
 		if (size > 0) {
@@ -388,26 +347,12 @@ void VM::run()
 		std::this_thread::sleep_for(frame_period - elapsed);
 	}
 	last_frame_end = clock::now();
-
-	// 実測FPSを最初の5秒間だけログ出力
-	fps_counter++;
-	auto fps_elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(last_frame_end - fps_timer).count();
-	if (fps_elapsed >= 1000) {
-		static int s_fps_log_count = 0;
-		if (s_fps_log_count < 5) {
-			s_fps_log_count++;
-			vm_log("Actual FPS = %d (elapsed=%lld ms)", fps_counter, (long long)fps_elapsed);
-		}
-		fps_counter = 0;
-		fps_timer = last_frame_end;
-	}
 }
 
 double VM::get_frame_rate()
 {
 	return 59.0;
 }
-
 
 void VM::draw_screen()
 {
@@ -439,7 +384,6 @@ void VM::draw_screen()
 		crop_x = (src_w - crop_w) / 2;
 		crop_y = (src_h - crop_h) / 2;
 	}
-
 	for (int y = 0; y < SCREEN_HEIGHT; y++) {
 		scrntype_t* dst = emu->get_screen_buffer(y);
 		if (!dst) continue;
@@ -458,20 +402,12 @@ void VM::draw_screen()
 			dst[x] = RGB_COLOR(r, g, b);
 		}
 	}
-
-	static bool s_logged_screen = false;
-	if (!s_logged_screen) {
-		s_logged_screen = true;
-		vm_log("draw_screen first call: src_w=%d src_h=%d crop=(%d,%d,%d,%d) pitch=%d SCREEN=%dx%d",
-    	src_w, src_h, crop_x, crop_y, crop_w, crop_h, pitch, SCREEN_WIDTH, SCREEN_HEIGHT);
-	}
 }
 
 void VM::initialize_sound(int rate, int samples)
 {
 	sound_rate = (rate > 0) ? rate : 44100;
 	sound_samples = (samples > 0) ? samples : 735;
-	vm_log("initialize_sound: rate=%d samples=%d", sound_rate, sound_samples);
 
 	if (p6cfg) {
 		p6cfg->SetValue(CV_SampleRate, sound_rate);
@@ -500,23 +436,15 @@ void VM::initialize_sound(int rate, int samples)
 	}
 }
 
-static int s_sound_ptr = 0;
-
 uint16_t* VM::create_sound(int* extra_frames)
 {
 	static std::vector<uint16_t> snd_buf;
-	static bool s_first_call_logged = false;
-	if (!s_first_call_logged) {
-		s_first_call_logged = true;
-		vm_log("create_sound: FIRST CALL! sound_samples=%d", sound_samples);
-	}
 
 	if (extra_frames) *extra_frames = 0;
 	if (!p6vm || !p6vm->psg || sound_samples <= 0) return nullptr;
 
 	snd_buf.resize(sound_samples * 2);
 
-	// リングバッファ内のサンプルが足りない場合のみ不足分を補充
 	int ready = p6vm->psg->ReadySize();
 	if (ready < sound_samples) {
 		int need = sound_samples - ready;
@@ -559,7 +487,6 @@ void VM::set_sound_device_volume(int ch, int decibel_l, int decibel_r)
 
 void VM::open_cart(int drv, const _TCHAR* file_path)
 {
-	vm_log("open_cart: drv=%d path=%s", drv, file_path ? file_path : "(null)");
 	if (p6vm && p6vm->mem && p6cfg && file_path) {
 		p6cfg->SetValue(CV_ExCartridge, EXC6005);
 		p6cfg->SetValue(CF_ExtRom, std::string(file_path));
@@ -570,9 +497,6 @@ void VM::open_cart(int drv, const _TCHAR* file_path)
 			}
 			s_cart_inserted = true;
 			s_need_reset = true;
-			vm_log("open_cart: MountExtCart+MountExtRom SUCCEEDED -> scheduled Reset");
-		} else {
-			vm_log("open_cart: FAILED! err=%d (%s)", (int)Error::GetError(), Error::GetErrorText().c_str());
 		}
 	}
 }
@@ -600,14 +524,10 @@ bool VM::is_cart_inserted(int drv)
 
 void VM::play_tape(int drv, const _TCHAR* file_path)
 {
-	vm_log("play_tape: drv=%d path=%s", drv, file_path ? file_path : "(null)");
 	if (p6vm && p6vm->cmtl && p6cfg && file_path) {
 		if (p6vm->cmtl->Mount(file_path)) {
 			p6vm->cmtl->SetStopBit(p6cfg->GetValue(CV_StopBit));
 			s_tape_progress = 0;
-			vm_log("play_tape: CMTL::Mount SUCCEEDED!");
-		} else {
-			vm_log("play_tape: CMTL::Mount FAILED! err=%d (%s)", (int)Error::GetError(), Error::GetErrorText().c_str());
 		}
 	}
 }
@@ -640,7 +560,6 @@ bool VM::is_tape_inserted(int drv)
 
 bool VM::is_tape_playing(int drv)
 {
-	// マウント中ではなく、実際にテープモータ(Relay)がONのときだけ再生中とみなす
 	return (p6vm && p6vm->cmtl) ? (p6vm->cmtl->IsMount() && p6vm->cmtl->IsRelay()) : false;
 }
 
@@ -710,7 +629,6 @@ bool VM::is_frame_skippable()
 {
 	return false;
 }
-
 
 void VM::update_config()
 {
