@@ -247,7 +247,11 @@ void load_config(const _TCHAR* config_path)
 	#endif
 	config.compress_state = MyGetPrivateProfileBool(_T("Control"), _T("CompressState"), config.compress_state, config_path);
 	config.drive_vm_in_opecode = MyGetPrivateProfileBool(_T("Control"), _T("DriveVMInOpecode"), config.drive_vm_in_opecode, config_path);
-	
+	config.full_speed = MyGetPrivateProfileBool(_T("Control"), _T("FullSpeed"), config.full_speed, config_path);
+#ifdef USE_AUTO_KEY
+	config.romaji_to_kana = MyGetPrivateProfileBool(_T("Control"), _T("RomajiToKana"), config.romaji_to_kana, config_path);
+#endif
+
 	// recent files
 	#ifdef USE_CART
 		MyGetPrivateProfileString(_T("RecentFiles"), _T("InitialCartDir"), _T(""), config.initial_cart_dir, _MAX_PATH, config_path);
@@ -517,6 +521,10 @@ void save_config(const _TCHAR* config_path)
 	#endif
 	MyWritePrivateProfileBool(_T("Control"), _T("CompressState"), config.compress_state, config_path);
 	MyWritePrivateProfileBool(_T("Control"), _T("DriveVMInOpecode"), config.drive_vm_in_opecode, config_path);
+	MyWritePrivateProfileBool(_T("Control"), _T("FullSpeed"), config.full_speed, config_path);
+	#ifdef USE_AUTO_KEY
+		MyWritePrivateProfileBool(_T("Control"), _T("RomajiToKana"), config.romaji_to_kana, config_path);
+	#endif
 	
 	// recent files
 	#ifdef USE_CART
