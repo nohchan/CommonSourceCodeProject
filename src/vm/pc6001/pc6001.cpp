@@ -562,6 +562,7 @@ void VM::open_cart(int drv, const _TCHAR* file_path)
 
 void VM::close_cart(int drv)
 {
+	if (!s_cart_inserted) return;
 	if (p6vm && p6vm->mem && p6cfg) {
 		p6cfg->SetValue(CV_ExCartridge, 0);
 		p6cfg->SetValue(CF_ExtRom, std::string(""));
