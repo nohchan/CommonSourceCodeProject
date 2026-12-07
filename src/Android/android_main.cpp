@@ -1896,6 +1896,7 @@ void android_main(struct android_app *state) {
                 }
                 case Property:
                     EventProc(&engine, notifyMenuNode);
+                    update_popup_menu(menu);
                     // コンフィグファイルを保存
                     save_config(configPath);
                     // ファイル名付きでコンフィグ新規作成ログ出力
@@ -1977,7 +1978,7 @@ void EventProc(engine* engine, MenuNode menuNode)
             if(emu) {
                 delete emu;
                 emu = NULL;
-                save_config(create_local_path(_T("%s.ini"), _T(CONFIG_NAME)));
+                save_config(configPath);
             }
 #if defined(_WIN32)
             return 0;
@@ -2288,7 +2289,7 @@ void EventProc(engine* engine, MenuNode menuNode)
                     // 強制排出
                     LOGI("ID_EXIT");
                     all_eject();
-                    save_config(create_local_path(_T("%s.ini"), _T(CONFIG_NAME)));
+                    save_config(configPath);
                     callJavaFinish(app);
                     break;
 #ifdef USE_BOOT_MODE
@@ -2402,9 +2403,15 @@ void EventProc(engine* engine, MenuNode menuNode)
                     break;
                 case ID_VM_SOUND_TAPE_SIGNAL:
                     config.sound_tape_signal = !config.sound_tape_signal;
+                    if(emu) {
+                        emu->update_config();
+                    }
                     break;
                 case ID_VM_SOUND_TAPE_VOICE:
                     config.sound_tape_voice = !config.sound_tape_voice;
+                    if(emu) {
+                        emu->update_config();
+                    }
                     break;
 #endif
 #ifdef USE_MOUSE
@@ -8639,7 +8646,7 @@ Java_jp_matrix_shikarunochi_emulator_EmulatorActivity_exitSelectCallback(JNIEnv 
     // 強制排出
     LOGI("exitSelectCallback");
     all_eject();
-    save_config(create_local_path(_T("%s.ini"), _T(CONFIG_NAME)));
+    save_config(configPath);
     // リソース解放
     //delete emu;
     //TODO:free?
