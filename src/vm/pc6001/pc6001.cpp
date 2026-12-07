@@ -279,6 +279,8 @@ void VM::run()
 {
 	if (!p6vm) return;
 
+	auto frame_start = std::chrono::steady_clock::now();
+
 	// カートリッジ装着・取り外し直後の安全なリセット実行
 	if (s_need_reset) {
 		s_need_reset = false;
@@ -311,6 +313,13 @@ void VM::run()
 
 	if (p6vm->cmtl && p6vm->cmtl->IsMount() && p6vm->cmtl->IsRelay()) {
 		s_tape_progress = (s_tape_progress + 1) % 100;
+	}
+
+	// 追いつき早送りを防ぎつつ、Androidの60Hz描画スレッドに余裕を持って間に合う間隔(15ms)で待機
+	auto target_end = frame_start + std::chrono::microseconds(15000);
+	auto now = std::chrono::steady_clock::now();
+	if (target_end > now) {
+		std::this_thread::sleep_until(target_end);
 	}
 }
 
