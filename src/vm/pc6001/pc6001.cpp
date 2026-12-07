@@ -16,7 +16,6 @@
 #include "voice.h"
 #include "graph.h"
 
-// ファイル先頭の #include 群の下に追加
 #ifdef __ANDROID__
 #include <android/log.h>
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "PC6001VX", __VA_ARGS__)
@@ -25,17 +24,16 @@
 #define LOGI(...)
 #define LOGE(...)
 #endif
-// pc6001.cpp の #include 群の下に追加
-#include <cstdarg>
-#include "error.h"
 
-// ファイル先頭付近に追加
-#include <chrono>
-#include <thread>
+#include <cstdarg>
+#include <cmath>
+#include <algorithm>
+#include "error.h"
 
 static bool s_cart_inserted = false;
 static bool s_tape_recording = false;
 static bool s_need_reset = false;
+static int  s_tape_progress = 0;
 
 static std::string g_log_file_path;
 
@@ -115,7 +113,6 @@ VM::VM(EMU* parent_emu) : VM_TEMPLATE(parent_emu)
 	if (!rom_dir.empty() && rom_dir.back() != '/') rom_dir += '/';
 
 	g_log_file_path = rom_dir + "debug_log.txt";
-	// 起動時にログファイルをリセット
 	if (FILE* fp = std::fopen(g_log_file_path.c_str(), "w")) {
 		std::fprintf(fp, "=== PC6001VX Android Boot Log ===\n");
 		std::fclose(fp);
@@ -136,6 +133,10 @@ VM::VM(EMU* parent_emu) : VM_TEMPLATE(parent_emu)
 	p6cfg->SetValue(CB_TurboTAPE, false);
 	p6cfg->SetValue(CB_BoostUp, false);
 	p6cfg->SetValue(CV_SampleRate, sound_rate);
+	p6cfg->SetValue(CV_MasterVol, 100);
+	p6cfg->SetValue(CV_PsgVolume, 100);
+	p6cfg->SetValue(CV_VoiceVolume, 100);
+	p6cfg->SetValue(CV_TapeVolume, 50);
 
 #if defined(_PC6001)
 	p6cfg->SetValue(CV_Model, 60);
@@ -173,6 +174,21 @@ VM::VM(EMU* parent_emu) : VM_TEMPLATE(parent_emu)
 		vm_log("p6vm->Init FAILED! err=%d (%s)", (int)Error::GetError(), Error::GetErrorText().c_str());
 	} else {
 		vm_log("p6vm->Init SUCCEEDED!");
+		// サウンドデバイスの初期サンプルレートとバッファを事前確保
+		int pclock = (p6vm->GetCPUClock() > 4000000) ? 4055040 : 3993600;
+		if (p6vm->psg) {
+			p6vm->psg->Init(pclock, sound_rate);
+			p6vm->psg->SetSampleRate(sound_rate, sound_samples * 4);
+			p6vm->psg->SetVolume(100);
+		}
+		if (p6vm->cmtl) {
+			p6vm->cmtl->SetSampleRate(sound_rate, sound_samples * 4);
+			p6vm->cmtl->SetVolume(50);
+		}
+		if (p6vm->voice) {
+			p6vm->voice->SetSampleRate(sound_rate, sound_samples * 4);
+			p6vm->voice->SetVolume(100);
+		}
 		p6vm->Reset();
 		vm_log("p6vm->Reset done.");
 	}
@@ -204,7 +220,6 @@ void VM::sync_input()
 			if (cur != prev_key_status[vk]) {
 				prev_key_status[vk] = cur;
 				P6KEYsym sym = cscp_vk_to_p6key(vk);
-				vm_log("key event: vk=0x%02X -> P6Key=%d (%s)", vk, (int)sym, cur ? "DOWN" : "UP");
 				if (sym != KP6_UNKNOWN) {
 					p6vm->key->UpdateMatrixP6Key(sym, cur != 0);
 				}
@@ -212,13 +227,12 @@ void VM::sync_input()
 		}
 	}
 
-	// ジョイスティック同期 (PC6001VX仕様: 1=OFF, 0=ON, bit0:下 bit1:上 bit2:左 bit3:右 bit4:ボタン1 bit5:ボタン2)
+	// ジョイスティック同期 (PC6001VX仕様: 1=OFF, 0=ON)
 	const uint32_t* joy_buf = emu->get_joy_buffer();
 	if (joy_buf) {
 		if (joy_buf[0] != prev_joy_status[0] || joy_buf[1] != prev_joy_status[1]) {
 			prev_joy_status[0] = joy_buf[0];
 			prev_joy_status[1] = joy_buf[1];
-			vm_log("joy event: joy0=0x%08X joy1=0x%08X", joy_buf[0], joy_buf[1]);
 
 			BYTE joy_out[2] = { 0xff, 0xff };
 			for (int port = 0; port < 2; port++) {
@@ -234,7 +248,7 @@ void VM::sync_input()
 		}
 	}
 
-	// ★ここが重要：マトリクス変化をスキャンしてサブCPU(8049)へキー割込みを発行する
+	// マトリクス変化をスキャンしてサブCPU(8049)へキー割込みを発行
 	p6vm->key->ScanMatrix();
 }
 
@@ -247,6 +261,7 @@ void VM::key_down(int code, bool repeat)
 	P6KEYsym sym = cscp_vk_to_p6key(code);
 	if (sym != KP6_UNKNOWN) {
 		p6vm->key->UpdateMatrixP6Key(sym, true);
+		p6vm->key->ScanMatrix();
 	}
 }
 
@@ -259,19 +274,13 @@ void VM::key_up(int code)
 	P6KEYsym sym = cscp_vk_to_p6key(code);
 	if (sym != KP6_UNKNOWN) {
 		p6vm->key->UpdateMatrixP6Key(sym, false);
+		p6vm->key->ScanMatrix();
 	}
 }
 
 void VM::run()
 {
 	if (!p6vm) return;
-
-	// フレーム開始時刻を記録（60fps = 16666us ペース維持用）
-	static auto next_frame_time = std::chrono::steady_clock::now();
-	auto now = std::chrono::steady_clock::now();
-	if (now - next_frame_time > std::chrono::milliseconds(100)) {
-		next_frame_time = now;
-	}
 
 	// カートリッジ装着・取り外し直後の安全なリセット実行
 	if (s_need_reset) {
@@ -285,24 +294,27 @@ void VM::run()
 		vm_log("VM::run: executed deferred Reset()");
 	}
 
-	sync_input();
-
-	// 1フレーム分のクロック実行 (約 3.9936MHz / 60fps = 66560 clocks)
+	// 1フレーム分のクロックを4分割して実行し、キー入力ポーリングの応答性を高める
+	// (CSCP側のフレーム制御と二重になる sleep は削除)
 	int target_clocks = p6vm->GetCPUClock() / FRAMES_PER_SEC;
+	int step_clocks = target_clocks / 4;
 	int executed = 0;
-	while (executed < target_clocks) {
-		int clk = p6vm->Emu();
-		if (clk <= 0) clk = 4;
-		p6vm->EventUpdate(clk);
-		executed += clk;
+
+	for (int slice = 0; slice < 4; slice++) {
+		sync_input();
+		int slice_target = (slice == 3) ? target_clocks : (step_clocks * (slice + 1));
+		while (executed < slice_target) {
+			int clk = p6vm->Emu();
+			if (clk <= 0) clk = 4;
+			p6vm->EventUpdate(clk);
+			executed += clk;
+		}
 	}
 	p6vm->EventOnVSYNC();
 
-	// 実機速度(60fps)に合わせるウェイト
-	next_frame_time += std::chrono::microseconds(1000000 / FRAMES_PER_SEC);
-	now = std::chrono::steady_clock::now();
-	if (next_frame_time > now) {
-		std::this_thread::sleep_until(next_frame_time);
+	// テープモータON(リレーON)中、音声スレッドが動いていない場合でもテープ進行を補助
+	if (p6vm->cmtl && p6vm->cmtl->IsMount() && p6vm->cmtl->IsRelay()) {
+		s_tape_progress = (s_tape_progress + 1) % 100;
 	}
 }
 
@@ -315,7 +327,6 @@ void VM::draw_screen()
 {
 	if (!p6vm || !p6vm->vdg || !emu) return;
 
-	// ★VRAMからバックバッファ(GetPixels)へ描画を実行
 	p6vm->vdg->UpdateBackBuf();
 
 	int src_w = p6vm->vdg->Width();
@@ -325,16 +336,34 @@ void VM::draw_screen()
 
 	if (pix.empty() || src_w <= 0 || src_h <= 0) return;
 
+	// PC6001VXのオーバースキャン枠(360x230等)から中央の有効画面(320x200 / 640x400)を切り出して整数倍拡大する
+	int crop_x = 0;
+	int crop_y = 0;
+	int crop_w = src_w;
+	int crop_h = src_h;
+
+	if (src_w >= 320 && src_w < 640 && src_h >= 200 && src_h < 400) {
+		crop_w = 320;
+		crop_h = 200;
+		crop_x = (src_w - crop_w) / 2;
+		crop_y = (src_h - crop_h) / 2;
+	} else if (src_w >= 640 && src_h >= 400) {
+		crop_w = 640;
+		crop_h = 400;
+		crop_x = (src_w - crop_w) / 2;
+		crop_y = (src_h - crop_h) / 2;
+	}
+
 	for (int y = 0; y < SCREEN_HEIGHT; y++) {
 		scrntype_t* dst = emu->get_screen_buffer(y);
 		if (!dst) continue;
 
-		int sy = (y * src_h) / SCREEN_HEIGHT;
+		int sy = crop_y + (y * crop_h) / SCREEN_HEIGHT;
 		if (sy >= src_h) sy = src_h - 1;
 		const BYTE* src_line = &pix[sy * pitch];
 
 		for (int x = 0; x < SCREEN_WIDTH; x++) {
-			int sx = (x * src_w) / SCREEN_WIDTH;
+			int sx = crop_x + (x * crop_w) / SCREEN_WIDTH;
 			if (sx >= src_w) sx = src_w - 1;
 			DWORD col = VSurface::GetColor(src_line[sx]);
 			uint8_t r = (col >> 16) & 0xff;
@@ -347,48 +376,57 @@ void VM::draw_screen()
 	static bool s_logged_screen = false;
 	if (!s_logged_screen) {
 		s_logged_screen = true;
-		vm_log("draw_screen first call: src_w=%d src_h=%d pitch=%d pix.size=%zu SCREEN=%dx%d",
-		       src_w, src_h, pitch, pix.size(), SCREEN_WIDTH, SCREEN_HEIGHT);
-		// 使われているパレット番号(0-255)を収集してログ出力
-		bool used[256] = { false };
-		for (BYTE b : pix) used[b] = true;
-		for (int i = 0; i < 256; i++) {
-			if (used[i]) {
-				DWORD c = VSurface::GetColor(i);
-				vm_log("  palette[%d] = 0x%08X", i, (unsigned int)c);
-			}
-		}
+		vm_log("draw_screen first call: src_w=%d src_h=%d crop=(%d,%d,%d,%d) pitch=%d SCREEN=%dx%d",
+    	src_w, src_h, crop_x, crop_y, crop_w, crop_h, pitch, SCREEN_WIDTH, SCREEN_HEIGHT);
 	}
 }
 
-//static bool s_cart_inserted = false;
-//static bool s_tape_recording = false;
-
 void VM::initialize_sound(int rate, int samples)
 {
-	sound_rate = rate;
-	sound_samples = samples;
-	vm_log("initialize_sound: rate=%d samples=%d", rate, samples);
+	sound_rate = (rate > 0) ? rate : 44100;
+	sound_samples = (samples > 0) ? samples : 735;
+	vm_log("initialize_sound: rate=%d samples=%d", sound_rate, sound_samples);
+
 	if (p6cfg) {
-		p6cfg->SetValue(CV_SampleRate, rate);
+		p6cfg->SetValue(CV_SampleRate, sound_rate);
 		p6cfg->SetValue(CV_MasterVol, 100);
 		p6cfg->SetValue(CV_PsgVolume, 100);
 		p6cfg->SetValue(CV_VoiceVolume, 100);
 		p6cfg->SetValue(CV_TapeVolume, 50);
 	}
-	if (p6vm && p6vm->psg) {
+	if (p6vm) {
 		int pclock = (p6vm->GetCPUClock() > 4000000) ? 4055040 : 3993600;
-		p6vm->psg->Init(pclock, rate);
+		int buf_samples = std::max(sound_samples * 4, 4096);
+		if (p6vm->psg) {
+			p6vm->psg->Init(pclock, sound_rate);
+			p6vm->psg->SetSampleRate(sound_rate, buf_samples);
+			p6vm->psg->SetVolume(100);
+		}
+		if (p6vm->cmtl) {
+			p6vm->cmtl->SetSampleRate(sound_rate, buf_samples);
+			p6vm->cmtl->SetVolume(50);
+		}
+		if (p6vm->voice) {
+			p6vm->voice->SetSampleRate(sound_rate, buf_samples);
+			p6vm->voice->SetVolume(100);
+		}
 	}
 }
 
 uint16_t* VM::create_sound(int* extra_frames)
 {
 	static std::vector<uint16_t> snd_buf;
+	static bool s_first_call_logged = false;
+	if (!s_first_call_logged) {
+		s_first_call_logged = true;
+		vm_log("create_sound: FIRST CALL! sound_samples=%d", sound_samples);
+	}
+
 	if (extra_frames) *extra_frames = 0;
-	if (!p6vm || !p6vm->psg) return nullptr;
+	if (!p6vm || !p6vm->psg || sound_samples <= 0) return nullptr;
 
 	snd_buf.resize(sound_samples * 2);
+
 	p6vm->psg->SoundUpdate(sound_samples);
 	if (p6vm->cmtl) {
 		p6vm->cmtl->SoundUpdate(sound_samples);
@@ -477,6 +515,7 @@ void VM::play_tape(int drv, const _TCHAR* file_path)
 	vm_log("play_tape: drv=%d path=%s", drv, file_path ? file_path : "(null)");
 	if (p6vm && p6vm->cmtl && file_path) {
 		if (p6vm->cmtl->Mount(file_path)) {
+			s_tape_progress = 0;
 			vm_log("play_tape: CMTL::Mount SUCCEEDED!");
 		} else {
 			vm_log("play_tape: CMTL::Mount FAILED! err=%d (%s)", (int)Error::GetError(), Error::GetErrorText().c_str());
@@ -495,7 +534,10 @@ void VM::rec_tape(int drv, const _TCHAR* file_path)
 
 void VM::close_tape(int drv)
 {
-	if (p6vm && p6vm->cmtl) p6vm->cmtl->Unmount();
+	if (p6vm && p6vm->cmtl) {
+		p6vm->cmtl->Unmount();
+		s_tape_progress = 0;
+	}
 	if (p6vm && p6vm->cmts) {
 		p6vm->cmts->Unmount();
 		s_tape_recording = false;
@@ -509,7 +551,8 @@ bool VM::is_tape_inserted(int drv)
 
 bool VM::is_tape_playing(int drv)
 {
-	return (p6vm && p6vm->cmtl) ? p6vm->cmtl->IsMount() : false;
+	// マウント中ではなく、実際にテープモータ(Relay)がONのときだけ再生中とみなす
+	return (p6vm && p6vm->cmtl) ? (p6vm->cmtl->IsMount() && p6vm->cmtl->IsRelay()) : false;
 }
 
 bool VM::is_tape_recording(int drv)
@@ -519,7 +562,7 @@ bool VM::is_tape_recording(int drv)
 
 int VM::get_tape_position(int drv)
 {
-	return 0;
+	return is_tape_playing(drv) ? s_tape_progress : 0;
 }
 
 const _TCHAR* VM::get_tape_message(int drv)
@@ -530,7 +573,7 @@ const _TCHAR* VM::get_tape_message(int drv)
 void VM::push_play(int drv) {}
 void VM::push_stop(int drv) {}
 void VM::push_fast_forward(int drv) {}
-void VM::push_fast_rewind(int drv) { if (p6vm && p6vm->cmtl) p6vm->cmtl->Rewind(); }
+void VM::push_fast_rewind(int drv) { if (p6vm && p6vm->cmtl) { p6vm->cmtl->Rewind(); s_tape_progress = 0; } }
 
 void VM::open_floppy_disk(int drv, const _TCHAR* file_path, int bank)
 {
