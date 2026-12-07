@@ -161,7 +161,7 @@ void update_host_input_menu(Menu hMenu);
 void update_host_screen_margin_menu(Menu *hMenu);
 void update_host_mouse_sensitivity_menu(Menu *hMenu);
 void update_host_screen_iconsize_menu(Menu *hMenu);
-void update_popup_menu(Menu **hMenu);
+void update_popup_menu(Menu *hMenu);
 
 void switchPCG();
 void switchSound();
