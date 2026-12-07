@@ -279,15 +279,6 @@ void VM::run()
 {
 	if (!p6vm) return;
 
-	using clock = std::chrono::steady_clock;
-	static auto next_frame = clock::now();
-	auto now = clock::now();
-
-	// 大きく遅れた場合（ポーズやファイル選択ダイアログ後など）は基準時刻をリセット
-	if (now - next_frame > std::chrono::milliseconds(50)) {
-		next_frame = now;
-	}
-
 	// カートリッジ装着・取り外し直後の安全なリセット実行
 	if (s_need_reset) {
 		s_need_reset = false;
@@ -298,7 +289,6 @@ void VM::run()
 			p6vm->key->UpdateMatrixJoy(0xff, 0xff);
 			p6vm->key->ScanMatrix();
 		}
-		next_frame = clock::now();
 		vm_log("VM::run: executed deferred Reset()");
 	}
 
@@ -321,13 +311,6 @@ void VM::run()
 
 	if (p6vm->cmtl && p6vm->cmtl->IsMount() && p6vm->cmtl->IsRelay()) {
 		s_tape_progress = (s_tape_progress + 1) % 100;
-	}
-
-	// 1フレームあたり正確に 16,666us (60fps) になるよう残り時間だけ待機
-	next_frame += std::chrono::microseconds(1000000 / FRAMES_PER_SEC);
-	now = clock::now();
-	if (next_frame > now) {
-		std::this_thread::sleep_until(next_frame);
 	}
 }
 
@@ -426,6 +409,8 @@ void VM::initialize_sound(int rate, int samples)
 	}
 }
 
+static int s_sound_ptr = 0;
+
 uint16_t* VM::create_sound(int* extra_frames)
 {
 	static std::vector<uint16_t> snd_buf;
@@ -448,9 +433,6 @@ uint16_t* VM::create_sound(int* extra_frames)
 		p6vm->voice->SoundUpdate(sound_samples);
 	}
 
-	static int s_snd_log_count = 0;
-	int max_abs = 0;
-
 	for (int i = 0; i < sound_samples; i++) {
 		int sample = (p6vm->psg->ReadySize() > 0) ? p6vm->psg->Get() : 0;
 		if (p6vm->cmtl && p6vm->cmtl->ReadySize() > 0) {
@@ -459,7 +441,6 @@ uint16_t* VM::create_sound(int* extra_frames)
 		if (p6vm->voice && p6vm->voice->ReadySize() > 0) {
 			sample += p6vm->voice->Get();
 		}
-		if (std::abs(sample) > max_abs) max_abs = std::abs(sample);
 		if (sample > 32767) sample = 32767;
 		if (sample < -32768) sample = -32768;
 		uint16_t u16 = (uint16_t)(int16_t)sample;
@@ -467,16 +448,13 @@ uint16_t* VM::create_sound(int* extra_frames)
 		snd_buf[i * 2 + 1] = u16;
 	}
 
-	if (s_snd_log_count < 5 && max_abs > 0) {
-		s_snd_log_count++;
-		vm_log("create_sound: non-zero audio max_abs=%d (samples=%d)", max_abs, sound_samples);
-	}
+	s_sound_ptr = (s_sound_ptr + sound_samples) % (sound_samples * 2);
 	return snd_buf.data();
 }
 
 int VM::get_sound_buffer_ptr()
 {
-	return sound_samples;
+	return s_sound_ptr;
 }
 
 void VM::set_sound_device_volume(int ch, int decibel_l, int decibel_r)
