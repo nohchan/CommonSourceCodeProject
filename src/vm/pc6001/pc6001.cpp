@@ -359,10 +359,10 @@ void VM::run()
 		s_tape_progress = (s_tape_progress + 1) % 100;
 	}
 
-	// 前回フレーム完了時刻(描画時間込み)から 16,666us (60fps) になるよう待機
+	// 前回フレーム完了時刻(描画時間込み)から 16,200us になるよう待機し、main.cpp側の描画スキップを防ぐ
 	auto now = clock::now();
 	auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(now - last_frame_end);
-	const auto frame_period = std::chrono::microseconds(1000000 / FRAMES_PER_SEC);
+	const auto frame_period = std::chrono::microseconds(16200);
 	if (elapsed < frame_period) {
 		std::this_thread::sleep_for(frame_period - elapsed);
 	}
@@ -384,8 +384,9 @@ void VM::run()
 
 double VM::get_frame_rate()
 {
-	return FRAMES_PER_SEC;
+	return 59.0;
 }
+
 
 void VM::draw_screen()
 {
