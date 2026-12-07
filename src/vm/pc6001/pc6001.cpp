@@ -29,6 +29,8 @@
 #include <cmath>
 #include <algorithm>
 #include "error.h"
+#include <chrono>
+#include <thread>
 
 static bool s_cart_inserted = false;
 static bool s_tape_recording = false;
@@ -229,24 +231,19 @@ void VM::sync_input()
 
 	// ジョイスティック同期 (PC6001VX仕様: 1=OFF, 0=ON)
 	const uint32_t* joy_buf = emu->get_joy_buffer();
+	BYTE joy_out[2] = { 0xff, 0xff };
 	if (joy_buf) {
-		if (joy_buf[0] != prev_joy_status[0] || joy_buf[1] != prev_joy_status[1]) {
-			prev_joy_status[0] = joy_buf[0];
-			prev_joy_status[1] = joy_buf[1];
-
-			BYTE joy_out[2] = { 0xff, 0xff };
-			for (int port = 0; port < 2; port++) {
-				uint32_t j = joy_buf[port];
-				if (j & 0x02) joy_out[port] &= ~0x01; // DOWN -> bit0
-				if (j & 0x01) joy_out[port] &= ~0x02; // UP   -> bit1
-				if (j & 0x04) joy_out[port] &= ~0x04; // LEFT -> bit2
-				if (j & 0x08) joy_out[port] &= ~0x08; // RIGHT-> bit3
-				if (j & 0x10) joy_out[port] &= ~0x10; // TRIG1-> bit4
-				if (j & 0x20) joy_out[port] &= ~0x20; // TRIG2-> bit5
-			}
-			p6vm->key->UpdateMatrixJoy(joy_out[0], joy_out[1]);
+		for (int port = 0; port < 2; port++) {
+			uint32_t j = joy_buf[port];
+			if (j & 0x02) joy_out[port] &= ~0x01; // DOWN -> bit0
+			if (j & 0x01) joy_out[port] &= ~0x02; // UP   -> bit1
+			if (j & 0x04) joy_out[port] &= ~0x04; // LEFT -> bit2
+			if (j & 0x08) joy_out[port] &= ~0x08; // RIGHT-> bit3
+			if (j & 0x10) joy_out[port] &= ~0x10; // TRIG1-> bit4
+			if (j & 0x20) joy_out[port] &= ~0x20; // TRIG2-> bit5
 		}
 	}
+	p6vm->key->UpdateMatrixJoy(joy_out[0], joy_out[1]);
 
 	// マトリクス変化をスキャンしてサブCPU(8049)へキー割込みを発行
 	p6vm->key->ScanMatrix();
@@ -282,20 +279,30 @@ void VM::run()
 {
 	if (!p6vm) return;
 
+	using clock = std::chrono::steady_clock;
+	static auto next_frame = clock::now();
+	auto now = clock::now();
+
+	// 大きく遅れた場合（ポーズやファイル選択ダイアログ後など）は基準時刻をリセット
+	if (now - next_frame > std::chrono::milliseconds(50)) {
+		next_frame = now;
+	}
+
 	// カートリッジ装着・取り外し直後の安全なリセット実行
 	if (s_need_reset) {
 		s_need_reset = false;
 		memset(prev_key_status, 0, sizeof(prev_key_status));
 		memset(prev_joy_status, 0, sizeof(prev_joy_status));
+		p6vm->Reset();
 		if (p6vm->key) {
 			p6vm->key->UpdateMatrixJoy(0xff, 0xff);
+			p6vm->key->ScanMatrix();
 		}
-		p6vm->Reset();
+		next_frame = clock::now();
 		vm_log("VM::run: executed deferred Reset()");
 	}
 
 	// 1フレーム分のクロックを4分割して実行し、キー入力ポーリングの応答性を高める
-	// (CSCP側のフレーム制御と二重になる sleep は削除)
 	int target_clocks = p6vm->GetCPUClock() / FRAMES_PER_SEC;
 	int step_clocks = target_clocks / 4;
 	int executed = 0;
@@ -312,9 +319,15 @@ void VM::run()
 	}
 	p6vm->EventOnVSYNC();
 
-	// テープモータON(リレーON)中、音声スレッドが動いていない場合でもテープ進行を補助
 	if (p6vm->cmtl && p6vm->cmtl->IsMount() && p6vm->cmtl->IsRelay()) {
 		s_tape_progress = (s_tape_progress + 1) % 100;
+	}
+
+	// 1フレームあたり正確に 16,666us (60fps) になるよう残り時間だけ待機
+	next_frame += std::chrono::microseconds(1000000 / FRAMES_PER_SEC);
+	now = clock::now();
+	if (next_frame > now) {
+		std::this_thread::sleep_until(next_frame);
 	}
 }
 
