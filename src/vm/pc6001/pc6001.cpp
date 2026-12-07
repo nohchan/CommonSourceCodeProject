@@ -15,6 +15,7 @@
 #include "memory.h"
 #include "voice.h"
 #include "graph.h"
+#include "schedule.h"
 
 #ifdef __ANDROID__
 #include <android/log.h>
@@ -294,7 +295,7 @@ void VM::key_up(int code)
 
 void VM::run()
 {
-	if (!p6vm) return;
+	if (!p6vm || !p6vm->evsc) return;
 
 	using clock = std::chrono::steady_clock;
 	static auto last_frame_end = clock::now();
@@ -322,24 +323,33 @@ void VM::run()
 	int target_clocks = cpu_clock / FRAMES_PER_SEC;
 	int step_clocks = target_clocks / 4;
 	int executed = 0;
+	int slice = 0;
 
-	static bool s_clock_logged = false;
-	if (!s_clock_logged) {
-		s_clock_logged = true;
-		vm_log("VM::run: cpu_clock=%d fps=%d target_clocks=%d", cpu_clock, (int)FRAMES_PER_SEC, target_clocks);
-	}
-
-	for (int slice = 0; slice < 4; slice++) {
-		sync_input();
-		int slice_target = (slice == 3) ? target_clocks : (step_clocks * (slice + 1));
-		while (executed < slice_target) {
-			int clk = p6vm->Emu();
-			if (clk <= 0) clk = 4;
-			p6vm->EventUpdate(clk);
-			executed += clk;
+	sync_input();
+	while (!p6vm->evsc->IsVSYNC() && executed < target_clocks * 2) {
+		int clk = p6vm->Emu();
+		if (clk <= 0) clk = 1;
+		p6vm->EventUpdate(clk);
+		executed += clk;
+		if (slice < 3 && executed >= step_clocks * (slice + 1)) {
+			slice++;
+			sync_input();
 		}
 	}
-	p6vm->EventOnVSYNC();
+	p6vm->evsc->ReVSYNC();
+
+	// 本家PC6001VX(EL6::SoundUpdate)と同様に、毎フレーム(1/60秒ごと)にPSG・CMT・音声合成を同期更新する
+	if (p6vm->psg) {
+		int size = p6vm->psg->SoundUpdate(0);
+		if (size > 0) {
+			if (p6vm->cmtl) {
+				p6vm->cmtl->SoundUpdate(size);
+			}
+			if (p6vm->voice) {
+				p6vm->voice->SoundUpdate(size);
+			}
+		}
+	}
 
 	// キーの最小保持フレーム数をカウントダウンし、期限が来たら離す
 	for (int vk = 1; vk < 256; vk++) {
@@ -506,12 +516,17 @@ uint16_t* VM::create_sound(int* extra_frames)
 
 	snd_buf.resize(sound_samples * 2);
 
-	p6vm->psg->SoundUpdate(sound_samples);
-	if (p6vm->cmtl) {
-		p6vm->cmtl->SoundUpdate(sound_samples);
-	}
-	if (p6vm->voice) {
-		p6vm->voice->SoundUpdate(sound_samples);
+	// リングバッファ内のサンプルが足りない場合のみ不足分を補充
+	int ready = p6vm->psg->ReadySize();
+	if (ready < sound_samples) {
+		int need = sound_samples - ready;
+		p6vm->psg->SoundUpdate(need);
+		if (p6vm->cmtl) {
+			p6vm->cmtl->SoundUpdate(need);
+		}
+		if (p6vm->voice) {
+			p6vm->voice->SoundUpdate(need);
+		}
 	}
 
 	for (int i = 0; i < sound_samples; i++) {
@@ -586,8 +601,9 @@ bool VM::is_cart_inserted(int drv)
 void VM::play_tape(int drv, const _TCHAR* file_path)
 {
 	vm_log("play_tape: drv=%d path=%s", drv, file_path ? file_path : "(null)");
-	if (p6vm && p6vm->cmtl && file_path) {
+	if (p6vm && p6vm->cmtl && p6cfg && file_path) {
 		if (p6vm->cmtl->Mount(file_path)) {
+			p6vm->cmtl->SetStopBit(p6cfg->GetValue(CV_StopBit));
 			s_tape_progress = 0;
 			vm_log("play_tape: CMTL::Mount SUCCEEDED!");
 		} else {
