@@ -804,7 +804,12 @@ bool VM::is_floppy_disk_protected(int drv)
 
 uint32_t VM::is_floppy_disk_accessed()
 {
-	return 0;
+	uint32_t status = 0;
+	if (p6vm && p6vm->disk) {
+		if (p6vm->disk->InAccess(0)) status |= 0x01;
+		if (p6vm->disk->InAccess(1)) status |= 0x02;
+	}
+	return status;
 }
 
 bool VM::is_frame_skippable()
