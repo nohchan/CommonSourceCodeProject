@@ -3,13 +3,6 @@ include_directories(../../../../../src/vm/pc6001)
 include_directories(../../../../../src/vm/pc6001/device)
 
 set(HEADER
-        ../../../../../src/vm/pc6001/breakpoint.h
-        ../../../../../src/vm/pc6001/console.h
-        ../../../../../src/vm/pc6001/debug.h
-        ../../../../../src/vm/pc6001/movie.h
-        ../../../../../src/vm/pc6001/replay.h
-        ../../../../../src/vm/pc6001/p6el.h
-        ../../../../../src/vm/pc6001/cthread.h
         ../../../../../src/common.h
         ../../../../../src/config.h
         ../../../../../src/emu.h
@@ -19,18 +12,18 @@ set(HEADER
         ../../../../../src/vm/debugger.h
         ../../../../../src/vm/device.h
         ../../../../../src/vm/event.h
+        ../../../../../src/vm/vm.h
+        ../../../../../src/vm/vm_template.h
         ../../../../../src/vm/pc6001/common.h
         ../../../../../src/vm/pc6001/config.h
         ../../../../../src/vm/pc6001/cpum.h
         ../../../../../src/vm/pc6001/cpus.h
         ../../../../../src/vm/pc6001/csemaphore.h
+        ../../../../../src/vm/pc6001/cthread.h
         ../../../../../src/vm/pc6001/d88.h
         ../../../../../src/vm/pc6001/device.h
         ../../../../../src/vm/pc6001/disk.h
         ../../../../../src/vm/pc6001/error.h
-        ../../../../../src/vm/pc6001/event.h
-        ../../../../../src/vm/pc6001/graph.h
-        ../../../../../src/vm/pc6001/id_menu.h
         ../../../../../src/vm/pc6001/ini.h
         ../../../../../src/vm/pc6001/intr.h
         ../../../../../src/vm/pc6001/io.h
@@ -51,7 +44,6 @@ set(HEADER
         ../../../../../src/vm/pc6001/romaji.h
         ../../../../../src/vm/pc6001/schedule.h
         ../../../../../src/vm/pc6001/sound.h
-        ../../../../../src/vm/pc6001/status.h
         ../../../../../src/vm/pc6001/tape.h
         ../../../../../src/vm/pc6001/typedef.h
         ../../../../../src/vm/pc6001/vdg.h
@@ -75,8 +67,6 @@ set(HEADER
         ../../../../../src/vm/pc6001/device/fmgen/opna.h
         ../../../../../src/vm/pc6001/device/fmgen/psg.h
         ../../../../../src/vm/pc6001/device/fmgen/types.h
-        ../../../../../src/vm/vm.h
-        ../../../../../src/vm/vm_template.h
         ../../../../../src/Android/osd.h
         ../../../../../src/Android/menu/BaseMenu.h
         ../../../../../src/Android/menu/menu.h
