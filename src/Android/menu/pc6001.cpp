@@ -86,6 +86,9 @@ Menu::Menu() {
     // Device メニューを作成
     int soundId = addNode(deviceId, "Sound", Category, -1);
     int printerId = addNode(deviceId, "Printer", Category, -1);
+#if defined(_PC6001)
+    addNode(deviceId, "16KB RAM Cart (32KB)", Property, ID_VM_DIPSWITCH0);
+#endif
 
     // Sound メニューを作成
     addNode(soundId, "Play FDD Noise", Property, ID_VM_SOUND_NOISE_FDD);
