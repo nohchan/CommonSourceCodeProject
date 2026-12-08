@@ -19,7 +19,9 @@
 #include "error.h"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
+#include <fstream>
 #include <thread>
 
 static bool s_cart_inserted = false;
@@ -27,6 +29,147 @@ static bool s_cart_inserted = false;
 static bool s_ext_ram_enabled = false;
 #endif
 static bool s_tape_recording = false;
+
+struct DskMountInfo {
+	bool active = false;
+	std::string orig_dsk_path;
+	std::string temp_d88_path;
+	int tracks = 35;
+	int heads = 1;
+};
+static DskMountInfo s_dsk_info[2];
+
+static bool is_dsk_extension(const std::string& path)
+{
+	if (path.size() < 4) return false;
+	std::string ext = path.substr(path.size() - 4);
+	for (char& c : ext) c = (char)std::tolower((unsigned char)c);
+	return (ext == ".dsk");
+}
+
+static bool convert_dsk_to_d88(const std::string& dsk_path, const std::string& d88_path, int& out_tracks, int& out_heads)
+{
+	std::ifstream ifs(dsk_path, std::ios::binary | std::ios::ate);
+	if (!ifs) return false;
+	std::streamsize file_size = ifs.tellg();
+	ifs.seekg(0, std::ios::beg);
+
+	// ファイルサイズから1D/2Dおよびトラック数を自動判定
+	if (file_size == 143360) {        // 35 tracks * 1 head * 16 sectors * 256 bytes (PC-6601標準 1D)
+		out_tracks = 35; out_heads = 1;
+	} else if (file_size == 163840) { // 40 tracks * 1 head * 16 sectors * 256 bytes (拡張 1D)
+		out_tracks = 40; out_heads = 1;
+	} else if (file_size == 327680) { // 40 tracks * 2 heads * 16 sectors * 256 bytes (2D)
+		out_tracks = 40; out_heads = 2;
+	} else if (file_size == 286720) { // 35 tracks * 2 heads * 16 sectors * 256 bytes (2D)
+		out_tracks = 35; out_heads = 2;
+	} else {
+		return false; // PC-6601非対応のDSKサイズ
+	}
+
+	std::vector<uint8_t> dsk_data((size_t)file_size);
+	if (!ifs.read(reinterpret_cast<char*>(dsk_data.data()), file_size)) return false;
+
+	const int total_tracks = out_tracks * out_heads;
+	const int sectors_per_track = 16;
+	const int sector_size = 256;
+	const uint32_t track_bytes = sectors_per_track * (16 + sector_size); // 16 * 272 = 4352 bytes
+	const uint32_t header_size = 0x2B0; // 688 bytes
+	const uint32_t d88_total_size = header_size + (uint32_t)total_tracks * track_bytes;
+
+	std::vector<uint8_t> d88_data(d88_total_size, 0);
+
+	// D88 ヘッダ構築 (0x000 - 0x2AF)
+	const char* disk_name = "DSK_AUTO_CONV";
+	memcpy(&d88_data[0x00], disk_name, strlen(disk_name));
+	d88_data[0x1A] = 0x00; // Write protect: OFF
+	d88_data[0x1B] = (out_heads == 1) ? 0x00 : 0x10; // 0x00: 1D, 0x10: 2D
+	d88_data[0x1C] = (uint8_t)(d88_total_size & 0xFF);
+	d88_data[0x1D] = (uint8_t)((d88_total_size >> 8) & 0xFF);
+	d88_data[0x1E] = (uint8_t)((d88_total_size >> 16) & 0xFF);
+	d88_data[0x1F] = (uint8_t)((d88_total_size >> 24) & 0xFF);
+
+	// トラックオフセットテーブル (最大164トラック分、0x020〜)
+	for (int t = 0; t < total_tracks; t++) {
+		uint32_t offset = header_size + (uint32_t)t * track_bytes;
+		size_t pos = 0x20 + t * 4;
+		d88_data[pos + 0] = (uint8_t)(offset & 0xFF);
+		d88_data[pos + 1] = (uint8_t)((offset >> 8) & 0xFF);
+		d88_data[pos + 2] = (uint8_t)((offset >> 16) & 0xFF);
+		d88_data[pos + 3] = (uint8_t)((offset >> 24) & 0xFF);
+	}
+
+	// 各トラック・各セクタのデータ格納
+	size_t src_pos = 0;
+	for (int t = 0; t < total_tracks; t++) {
+		int cyl = (out_heads == 1) ? t : (t / 2);
+		int head = (out_heads == 1) ? 0 : (t % 2);
+		size_t dst_track_pos = header_size + (size_t)t * track_bytes;
+
+		for (int s = 0; s < sectors_per_track; s++) {
+			size_t sec_hdr = dst_track_pos + (size_t)s * (16 + sector_size);
+			d88_data[sec_hdr + 0] = (uint8_t)cyl;               // C
+			d88_data[sec_hdr + 1] = (uint8_t)head;              // H
+			d88_data[sec_hdr + 2] = (uint8_t)(s + 1);           // R (1..16)
+			d88_data[sec_hdr + 3] = 0x01;                       // N (1 = 256 bytes)
+			d88_data[sec_hdr + 4] = (uint8_t)(sectors_per_track & 0xFF);
+			d88_data[sec_hdr + 5] = 0x00;
+			d88_data[sec_hdr + 6] = 0x00;                       // Density (0x00 = Double)
+			d88_data[sec_hdr + 7] = 0x00;                       // Deleted flag
+			d88_data[sec_hdr + 8] = 0x00;                       // Status (0x00 = Normal)
+			d88_data[sec_hdr + 14] = (uint8_t)(sector_size & 0xFF);
+			d88_data[sec_hdr + 15] = (uint8_t)((sector_size >> 8) & 0xFF);
+
+			memcpy(&d88_data[sec_hdr + 16], &dsk_data[src_pos], sector_size);
+			src_pos += sector_size;
+		}
+	}
+
+	std::ofstream ofs(d88_path, std::ios::binary | std::ios::trunc);
+	if (!ofs) return false;
+	ofs.write(reinterpret_cast<const char*>(d88_data.data()), d88_data.size());
+	return ofs.good();
+}
+
+static void sync_d88_back_to_dsk(const DskMountInfo& info)
+{
+	if (!info.active || info.orig_dsk_path.empty() || info.temp_d88_path.empty()) return;
+
+	std::ifstream ifs(info.temp_d88_path, std::ios::binary | std::ios::ate);
+	if (!ifs) return;
+	std::streamsize d88_size = ifs.tellg();
+	ifs.seekg(0, std::ios::beg);
+
+	const int total_tracks = info.tracks * info.heads;
+	const int sectors_per_track = 16;
+	const int sector_size = 256;
+	const uint32_t track_bytes = sectors_per_track * (16 + sector_size);
+	const uint32_t header_size = 0x2B0;
+	const uint32_t expected_size = header_size + (uint32_t)total_tracks * track_bytes;
+
+	if (d88_size < (std::streamsize)expected_size) return;
+
+	std::vector<uint8_t> d88_data((size_t)d88_size);
+	if (!ifs.read(reinterpret_cast<char*>(d88_data.data()), d88_size)) return;
+
+	std::vector<uint8_t> dsk_data((size_t)total_tracks * sectors_per_track * sector_size);
+	size_t dst_pos = 0;
+
+	for (int t = 0; t < total_tracks; t++) {
+		size_t src_track_pos = header_size + (size_t)t * track_bytes;
+		for (int s = 0; s < sectors_per_track; s++) {
+			size_t sec_hdr = src_track_pos + (size_t)s * (16 + sector_size);
+			memcpy(&dsk_data[dst_pos], &d88_data[sec_hdr + 16], sector_size);
+			dst_pos += sector_size;
+		}
+	}
+
+	std::ofstream ofs(info.orig_dsk_path, std::ios::binary | std::ios::trunc);
+	if (ofs) {
+		ofs.write(reinterpret_cast<const char*>(dsk_data.data()), dsk_data.size());
+	}
+}
+
 static bool s_need_reset = false;
 static int  s_tape_progress = 0;
 static int  s_sound_ptr = 0;
@@ -174,6 +317,9 @@ VM::VM(EMU* parent_emu) : VM_TEMPLATE(parent_emu)
 
 VM::~VM()
 {
+	for (int drv = 0; drv < 2; drv++) {
+		close_floppy_disk(drv);
+	}
 	p6vm.reset();
 	p6cfg.reset();
 	OSD_Quit();
@@ -600,20 +746,47 @@ void VM::push_fast_rewind(int drv)
 
 void VM::open_floppy_disk(int drv, const _TCHAR* file_path, int bank)
 {
-	if (p6vm && p6vm->disk && file_path) {
+	if (p6vm && p6vm->disk && file_path && drv >= 0 && drv < 2) {
+		close_floppy_disk(drv);
+
 		if (p6cfg && p6cfg->GetValue(CV_FDDrive) == 0) {
 			p6cfg->SetValue(CV_FDDrive, 1);
 			p6vm->Init(p6cfg);
 			p6vm->Reset();
 		}
+
+		std::string path_str(file_path);
+		if (is_dsk_extension(path_str)) {
+			const _TCHAR* app_path = get_application_path();
+			std::string temp_dir = app_path ? app_path : "/storage/emulated/0/Download/emulator/pc6601ROM/";
+			if (!temp_dir.empty() && temp_dir.back() != '/') temp_dir += '/';
+			std::string temp_d88 = temp_dir + ".temp_conv_drv" + std::to_string(drv) + ".d88";
+
+			int tracks = 35, heads = 1;
+			if (convert_dsk_to_d88(path_str, temp_d88, tracks, heads)) {
+				s_dsk_info[drv].active = true;
+				s_dsk_info[drv].orig_dsk_path = path_str;
+				s_dsk_info[drv].temp_d88_path = temp_d88;
+				s_dsk_info[drv].tracks = tracks;
+				s_dsk_info[drv].heads = heads;
+				p6vm->disk->Mount(drv, temp_d88);
+				return;
+			}
+		}
+
 		p6vm->disk->Mount(drv, file_path);
 	}
 }
 
 void VM::close_floppy_disk(int drv)
 {
-	if (p6vm && p6vm->disk) {
+	if (p6vm && p6vm->disk && drv >= 0 && drv < 2) {
 		p6vm->disk->Unmount(drv);
+		if (s_dsk_info[drv].active) {
+			sync_d88_back_to_dsk(s_dsk_info[drv]);
+			std::remove(s_dsk_info[drv].temp_d88_path.c_str());
+			s_dsk_info[drv] = DskMountInfo();
+		}
 	}
 }
 
