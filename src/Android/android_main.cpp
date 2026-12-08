@@ -6204,6 +6204,11 @@ static int32_t engine_handle_input(struct android_app *app, AInputEvent *event) 
                     //SHIFTキー
                     if (code == AKEYCODE_SHIFT_LEFT || code == AKEYCODE_SHIFT_RIGHT) {
                         softKeyShift = true;
+#if defined(_PC6001) || defined(_PC6001MK2) || defined(_PC6001MK2SR) || defined(_PC6601) || defined(_PC6601SR)
+                        softKeyCode = AKEYCODE_SHIFT_LEFT;
+                        softKeyDelayFlag = true;
+                        softKeyboardCount = SOFT_KEYBOARD_KEEP_COUNT;
+#endif
                     } else if (code == AKEYCODE_CTRL_LEFT || code == AKEYCODE_CTRL_RIGHT) {
                         softKeyCtrl = true;
                     } else {
