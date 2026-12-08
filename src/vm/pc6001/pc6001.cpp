@@ -23,6 +23,9 @@
 #include <thread>
 
 static bool s_cart_inserted = false;
+#if defined(_PC6001)
+static bool s_ext_ram_enabled = false;
+#endif
 static bool s_tape_recording = false;
 static bool s_need_reset = false;
 static int  s_tape_progress = 0;
@@ -109,6 +112,12 @@ VM::VM(EMU* parent_emu) : VM_TEMPLATE(parent_emu)
 	p6cfg->SetValue(CV_PsgVolume, 100);
 	p6cfg->SetValue(CV_VoiceVolume, 100);
 	p6cfg->SetValue(CV_TapeVolume, 50);
+#if defined(_PC6001)
+	s_ext_ram_enabled = ((config.dipswitch & 1) != 0);
+	if (s_ext_ram_enabled) {
+		p6cfg->SetValue(CV_ExCartridge, EXC6006);
+	}
+#endif
 
 #if defined(_PC6001)
 	p6cfg->SetValue(CV_Model, 60);
@@ -640,6 +649,31 @@ void VM::update_config()
 		bool tape_snd = (config.sound_tape_signal || config.sound_tape_voice || config.sound_noise_cmt);
 		p6cfg->SetValue(CV_TapeVolume, tape_snd ? 50 : 0);
 	}
+
+#if defined(_PC6001)
+	bool want_ext_ram = ((config.dipswitch & 1) != 0);
+	if (want_ext_ram != s_ext_ram_enabled) {
+		s_ext_ram_enabled = want_ext_ram;
+		if (p6vm && p6vm->mem && p6cfg) {
+			if (s_ext_ram_enabled) {
+				p6cfg->SetValue(CV_ExCartridge, EXC6006);
+				p6cfg->SetValue(CF_ExtRom, std::string(""));
+				p6vm->mem->UnmountExtRom();
+				p6vm->mem->MountExtCart(EXC6006, p6cfg->GetValue(CF_RomPath), false);
+			} else {
+				p6cfg->SetValue(CV_ExCartridge, 0);
+				p6cfg->SetValue(CF_ExtRom, std::string(""));
+				p6vm->mem->UnmountExtRom();
+				p6vm->mem->MountExtCart(0, p6cfg->GetValue(CF_RomPath), false);
+			}
+			if (p6vm->iom) {
+				p6vm->iom->Connect(p6vm->mem, p6vm->mem->GetDeviceConnector());
+			}
+			s_cart_inserted = false;
+			s_need_reset = true;
+		}
+	}
+#endif
 }
 
 bool VM::process_state(FILEIO* state_fio, bool loading)

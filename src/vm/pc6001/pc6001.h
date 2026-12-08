@@ -40,6 +40,10 @@
 #define USE_JOYSTICK
 #define USE_DEBUGGER
 #define USE_STATE
+#if defined(_PC6001)
+#define USE_DIPSWITCH
+#endif
+
 
 #include "../../common.h"
 #include "../../fileio.h"
