@@ -12,8 +12,9 @@
   - フォルダ記憶＆[UP] 時の即座位置復元
 * (MSX)
   - MSXの16KB ROM（TEXT ポインタ起動）の対応
-* (PC-6001)
-  - 1部のカートリッジ・テープのゲームも動くようにした
+* (PC-6001 / mkII / mkIISR / 6601 / 6601SR)
+  - PC6001VX ベースのコア移植により、全5機種の起動・テープ・カートリッジ・FDD（`.d88` / `.dsk` 自動変換）に対応
+  - 初代 PC-6001 のメニューから 16KB / 32KB（16KB RAM Cart）のワンタップ切り替えに対応
  
 ## Screenshots
 
@@ -31,12 +32,28 @@
   <tr>
     <td width="33%" align="center"><img src="screenshots/msx_Iligks_episode_IV.jpg" alt="Iligks"></td>
     <td width="33%" align="center"><img src="screenshots/P60_xevious.jpg" alt="Xevious"></td>
-    <td width="33%" align="center"><img src="screenshots/p60mk2_mario.jpg" alt="Mario"></td>
+    <td width="33%" align="center"><img src="screenshots/p60_32k.jpg" alt="32k"></td>
   </tr>
   <tr>
     <td valign="top" width="33%" align="center">イリーガス EpisodeIV(MSX)</td>
     <td valign="top" width="33%" align="center">PC-6001 画面</td>
+    <td valign="top" width="33%" align="center">PC-6001　RAM切り替え画面</td>
+  </tr>
+  <tr>
+    <td width="33%" align="center"><img src="screenshots/p60mk2_mario.jpg" alt="Mario"></td>
+    <td width="33%" align="center"><img src="screenshots/p60mk2sr_hydlide.jpg" alt="Hydlide"></td>
+    <td width="33%" align="center"><img src="screenshots/p66_grobda.jpg" alt="Grobda"></td>
+  </tr>
+  <tr>
     <td valign="top" width="33%" align="center">PC-6001mk2 画面</td>
+    <td valign="top" width="33%" align="center">PC-6001mk2SR 画面</td>
+    <td valign="top" width="33%" align="center">PC-6601 画面</td>
+  </tr>
+  <tr>
+    <td width="33%" align="center"><img src="screenshots/p66sr_disk.jpg" alt="Disk"></td>
+  </tr>
+  <tr>
+    <td valign="top" width="33%" align="center">PC-6601SR 画面</td>
   </tr>
 </table>
  <br>
@@ -46,9 +63,11 @@
 
 ## Credits
 
-* The original Android port was started by [Nochi](https://github.com/shikarunochi)
-  (Twitter [@shikarunochi](https://x.com/shikarunochi)).
-* medamap, [Common Source Code Project](https://github.com/medamap/CommonSourceCodeProject), for creating the excellent base this fork builds on
+* The original Android port was started by [Nochi](https://github.com)
+  (Twitter [@shikarunochi](https://x.com)).
+* medamap, [Common Source Code Project](https://github.com), for creating the excellent base this fork builds on
+* [PC6001VX](https://seesaa.net) (Copyright 1999 Yumitaro / Eighttails), licensed under **LGPL-2.1**, for the PC-6001 / mkII / mkIISR / 6601 / 6601SR emulation core (`src/vm/pc6001/`)
+* [fmgen](http://retropc.net) (Copyright cisc), for the FM sound generator emulation (`src/vm/pc6001/device/fmgen/`)
 
 ## Notes
 
@@ -56,5 +75,6 @@
 - Project documentation: [docs/README.md](docs/README.md)
 - Overview: [docs/overview.md](docs/overview.md)
 - Build process: [docs/build-process.md](docs/build-process.md)
-- Project wiki: <https://github.com/medamap/CommonSourceCodeProject/wiki>
+- Project wiki: <https://github.com>
 - GPLv2 text: [`license/COPYING.txt`](license/COPYING.txt)
+- LGPL-2.1 text (for `src/vm/pc6001/`): [`src/vm/pc6001/license.txt`](src/vm/pc6001/license.txt) *(or see GNU LGPL v2.1)*
