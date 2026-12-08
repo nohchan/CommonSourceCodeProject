@@ -66,7 +66,7 @@
 * The original Android port was started by [Nochi](https://github.com)
   (Twitter [@shikarunochi](https://x.com)).
 * medamap, [Common Source Code Project](https://github.com), for creating the excellent base this fork builds on
-* [PC6001VX](https://seesaa.net) (Copyright 1999 Yumitaro / Eighttails), licensed under **LGPL-2.1**, for the PC-6001 / mkII / mkIISR / 6601 / 6601SR emulation core (`src/vm/pc6001/`)
+* [PC6001VX](https://github.com/eighttails/PC6001VX) (Copyright 1999 Yumitaro / Eighttails), licensed under **LGPL-2.1**, for the PC-6001 / mkII / mkIISR / 6601 / 6601SR emulation core (`src/vm/pc6001/`)
 * [fmgen](http://retropc.net) (Copyright cisc), for the FM sound generator emulation (`src/vm/pc6001/device/fmgen/`)
 
 ## Notes
