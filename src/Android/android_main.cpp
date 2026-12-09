@@ -8380,7 +8380,7 @@ Java_jp_matrix_shikarunochi_emulator_EmulatorActivity_newFileCallback(JNIEnv *en
                 break;
             case QUICK_DISK:
 #ifdef USE_QUICK_DISK
-                if (check_file_extension(path, ".qdf") || check_file_extension(path, ".mzt") || check_file_extension(path, ".q20")) {
+                if (check_file_extension(path, ".qdf")) {
                     if (emu->create_blank_quick_disk(path)) {
                         UPDATE_HISTORY(path, config.recent_quick_disk_path[drv]);
                         strcpy(config.initial_quick_disk_dir, parentPath);
