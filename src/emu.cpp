@@ -2461,18 +2461,19 @@ uint32_t EMU::floppy_disk_indicator_color()
 #ifdef USE_QUICK_DISK
 bool EMU::create_blank_quick_disk(const _TCHAR* file_path)
 {
+	if(!check_file_extension(file_path, _T(".qdf"))) {
+		return false;
+	}
 	FILEIO *fio = new FILEIO();
 	if(fio->Fopen(file_path, FILEIO_WRITE_BINARY)) {
-		if(check_file_extension(file_path, _T(".qdf"))) {
-			fio->Fwrite("-QD format-", 11, 1);
-			for(int i = 0; i < 5; i++) {
-				fio->Fputc(0xff);
-			}
-			void *empty = calloc(0x14000, 1);
-			if(empty != NULL) {
-				fio->Fwrite(empty, 0x14000, 1);
-				free(empty);
-			}
+		fio->Fwrite("-QD format-", 11, 1);
+		for(int i = 0; i < 5; i++) {
+			fio->Fputc(0xff);
+		}
+		void *empty = calloc(0x14000, 1);
+		if(empty != NULL) {
+			fio->Fwrite(empty, 0x14000, 1);
+			free(empty);
 		}
 		fio->Fclose();
 		delete fio;
