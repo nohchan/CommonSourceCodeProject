@@ -8371,6 +8371,20 @@ Java_jp_matrix_shikarunochi_emulator_EmulatorActivity_newFileCallback(JNIEnv *en
                 }
 #endif
                 break;
+            case QUICK_DISK:
+#ifdef USE_QUICK_DISK
+                if (check_file_extension(path, ".qdf") || check_file_extension(path, ".mzt") || check_file_extension(path, ".q20")) {
+                    if (emu->create_blank_quick_disk(path)) {
+                        UPDATE_HISTORY(path, config.recent_quick_disk_path[drv]);
+                        strcpy(config.initial_quick_disk_dir, get_parent_dir(path));
+                        if (emu->is_quick_disk_inserted(drv)) {
+                            emu->close_quick_disk(drv);
+                        }
+                        emu->open_quick_disk(drv, path);
+                    }
+                }
+#endif
+                break;
             default:
                 break;
         }
