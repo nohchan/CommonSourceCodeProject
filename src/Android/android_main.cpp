@@ -6933,7 +6933,7 @@ static std::string getMountedMediaLabel(const std::string& fullPath, bool& isCur
 #ifdef USE_FLOPPY_DISK
         case FLOPPY_DISK:
             for (int d = 0; d < USE_FLOPPY_DISK; d++) {
-                if (emu->is_floppy_disk_inserted(d) && strcmp(emu->floppy_disk_status[d].path, fullPath.c_str()) == 0) {
+                if (emu->is_floppy_disk_inserted(d) && strcmp(emu->get_floppy_disk_path(d), fullPath.c_str()) == 0) {
                     label += "[FD" + std::to_string(d + 1) + "] ";
                     if (d == currentDrv) isCurrentDrive = true;
                 }
@@ -6943,7 +6943,7 @@ static std::string getMountedMediaLabel(const std::string& fullPath, bool& isCur
 #ifdef USE_QUICK_DISK
         case QUICK_DISK:
             for (int d = 0; d < USE_QUICK_DISK; d++) {
-                if (emu->is_quick_disk_inserted(d) && strcmp(emu->quick_disk_status[d].path, fullPath.c_str()) == 0) {
+                if (emu->is_quick_disk_inserted(d) && strcmp(emu->get_quick_disk_path(d), fullPath.c_str()) == 0) {
                     label += (USE_QUICK_DISK > 1) ? ("[QD" + std::to_string(d + 1) + "] ") : "[QD] ";
                     if (d == currentDrv) isCurrentDrive = true;
                 }
@@ -6953,7 +6953,7 @@ static std::string getMountedMediaLabel(const std::string& fullPath, bool& isCur
 #ifdef USE_TAPE
         case CASETTE_TAPE:
             for (int d = 0; d < USE_TAPE; d++) {
-                if (emu->is_tape_inserted(d) && strcmp(emu->tape_status[d].path, fullPath.c_str()) == 0) {
+                if (emu->is_tape_inserted(d) && strcmp(emu->get_tape_path(d), fullPath.c_str()) == 0) {
                     label += (USE_TAPE > 1) ? ("[CMT" + std::to_string(d + 1) + "] ") : "[CMT] ";
                     if (d == currentDrv) isCurrentDrive = true;
                 }
@@ -6963,7 +6963,7 @@ static std::string getMountedMediaLabel(const std::string& fullPath, bool& isCur
 #ifdef USE_HARD_DISK
         case HARD_DISK:
             for (int d = 0; d < USE_HARD_DISK; d++) {
-                if (emu->is_hard_disk_inserted(d) && strcmp(emu->hard_disk_status[d].path, fullPath.c_str()) == 0) {
+                if (emu->is_hard_disk_inserted(d) && strcmp(emu->get_hard_disk_path(d), fullPath.c_str()) == 0) {
                     label += "[HD" + std::to_string(d + 1) + "] ";
                     if (d == currentDrv) isCurrentDrive = true;
                 }
@@ -6973,7 +6973,7 @@ static std::string getMountedMediaLabel(const std::string& fullPath, bool& isCur
 #ifdef USE_COMPACT_DISC
         case COMPACT_DISC:
             for (int d = 0; d < USE_COMPACT_DISC; d++) {
-                if (emu->is_compact_disc_inserted(d) && strcmp(emu->compact_disc_status[d].path, fullPath.c_str()) == 0) {
+                if (emu->is_compact_disc_inserted(d) && strcmp(emu->get_compact_disc_path(d), fullPath.c_str()) == 0) {
                     label += (USE_COMPACT_DISC > 1) ? ("[CD" + std::to_string(d + 1) + "] ") : "[CD] ";
                     if (d == currentDrv) isCurrentDrive = true;
                 }
@@ -6983,7 +6983,7 @@ static std::string getMountedMediaLabel(const std::string& fullPath, bool& isCur
 #ifdef USE_CART
         case CARTRIDGE:
             for (int d = 0; d < USE_CART; d++) {
-                if (emu->is_cart_inserted(d) && strcmp(emu->cart_status[d].path, fullPath.c_str()) == 0) {
+                if (emu->is_cart_inserted(d) && strcmp(emu->get_cart_path(d), fullPath.c_str()) == 0) {
                     label += (USE_CART > 1) ? ("[CART" + std::to_string(d + 1) + "] ") : "[CART] ";
                     if (d == currentDrv) isCurrentDrive = true;
                 }
@@ -6993,7 +6993,7 @@ static std::string getMountedMediaLabel(const std::string& fullPath, bool& isCur
 #ifdef USE_BUBBLE
         case BUBBLE_CASETTE:
             for (int d = 0; d < USE_BUBBLE; d++) {
-                if (emu->is_bubble_casette_inserted(d) && strcmp(emu->bubble_casette_status[d].path, fullPath.c_str()) == 0) {
+                if (emu->is_bubble_casette_inserted(d) && strcmp(emu->get_bubble_casette_path(d), fullPath.c_str()) == 0) {
                     label += "[BUBBLE" + std::to_string(d + 1) + "] ";
                     if (d == currentDrv) isCurrentDrive = true;
                 }
