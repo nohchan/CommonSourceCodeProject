@@ -776,6 +776,10 @@
 #define ID_MOUSE_SENSITIVE_9            45529
 #define ID_MOUSE_SENSITIVE_10           45530
 
+// src/res/resource.h の #if defined(__ANDROID__) ブロック末尾（ID_MOUSE_SENSITIVE_10 の下など）に追加
+#define ID_OPEN_BLANK_QD1               45540
+#define ID_OPEN_BLANK_QD2               45541
+
 #endif
 
 // Next default values for new objects
