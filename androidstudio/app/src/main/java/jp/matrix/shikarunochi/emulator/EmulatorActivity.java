@@ -783,11 +783,17 @@ public class EmulatorActivity extends NativeActivity {
                         Button button = new Button(EmulatorActivity.this);
                         final String itemText = items[i];
                         final boolean isDirectory = itemText.startsWith("[DIR] ") || itemText.startsWith("[UP] ");
+                        final boolean isMounted = itemText.startsWith("[FD") || itemText.startsWith("[QD") ||
+                                itemText.startsWith("[CMT") || itemText.startsWith("[HD") ||
+                                itemText.startsWith("[CD") || itemText.startsWith("[CART") ||
+                                itemText.startsWith("[BUBBLE");
                         button.setText(itemText);
                         if (isDirectory) {
                             button.setBackgroundColor(Color.argb(255, 255, 255, 200)); // フォルダは薄い黄色
+                        } else if (isMounted) {
+                            button.setBackgroundColor(Color.argb(255, 190, 255, 190)); // 使用中ファイルは薄い緑
                         } else {
-                            button.setBackgroundColor(Color.argb(255, 200, 255, 255)); // ファイルは薄い青
+                            button.setBackgroundColor(Color.argb(255, 200, 255, 255)); // 通常ファイルは薄い青
                         }
                         final int index = i;
                         button.setOnClickListener(new View.OnClickListener() {
