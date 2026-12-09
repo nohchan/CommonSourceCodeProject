@@ -48,6 +48,7 @@ Menu::Menu() {
     int qdId = addNode(rootId, "QD", Category, -1, MENU_QD0);
     addNode(qdId, "Insert", Property, ID_OPEN_QD1);
     addNode(qdId, "Eject", Property, ID_CLOSE_QD1);
+    addNode(qdId, "Insert Blank Quick Disk", Property, ID_OPEN_BLANK_QD1);
     addNode(qdId, "Recent", Property, ID_RECENT_QD1);
 
     int fd1Id = addNode(rootId, "FD1", Category, -1, MENU_FDD0);
