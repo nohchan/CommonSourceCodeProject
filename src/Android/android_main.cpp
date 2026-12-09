@@ -6920,6 +6920,92 @@ void extendMenu(struct android_app *app, MenuNode node)
     jint nodeId = showExtendMenu(app, menu->getCaption(node.getNodeId()).c_str(), extendMenuString.c_str());
 }
 
+static std::string getMountedMediaLabel(const std::string& fullPath, bool& isCurrentDrive) {
+    isCurrentDrive = false;
+    if (!emu || selectingIconIndex < 0 || selectingIconIndex >= MAX_FILE_SELECT_ICON) {
+        return "";
+    }
+    FileSelectType type = fileSelectIconData[selectingIconIndex].fileSelectType;
+    int currentDrv = fileSelectIconData[selectingIconIndex].driveNo;
+    std::string label = "";
+
+    switch (type) {
+#ifdef USE_FLOPPY_DISK
+        case FLOPPY_DISK:
+            for (int d = 0; d < USE_FLOPPY_DISK; d++) {
+                if (emu->is_floppy_disk_inserted(d) && strcmp(emu->floppy_disk_status[d].path, fullPath.c_str()) == 0) {
+                    label += "[FD" + std::to_string(d + 1) + "] ";
+                    if (d == currentDrv) isCurrentDrive = true;
+                }
+            }
+            break;
+#endif
+#ifdef USE_QUICK_DISK
+        case QUICK_DISK:
+            for (int d = 0; d < USE_QUICK_DISK; d++) {
+                if (emu->is_quick_disk_inserted(d) && strcmp(emu->quick_disk_status[d].path, fullPath.c_str()) == 0) {
+                    label += (USE_QUICK_DISK > 1) ? ("[QD" + std::to_string(d + 1) + "] ") : "[QD] ";
+                    if (d == currentDrv) isCurrentDrive = true;
+                }
+            }
+            break;
+#endif
+#ifdef USE_TAPE
+        case CASETTE_TAPE:
+            for (int d = 0; d < USE_TAPE; d++) {
+                if (emu->is_tape_inserted(d) && strcmp(emu->tape_status[d].path, fullPath.c_str()) == 0) {
+                    label += (USE_TAPE > 1) ? ("[CMT" + std::to_string(d + 1) + "] ") : "[CMT] ";
+                    if (d == currentDrv) isCurrentDrive = true;
+                }
+            }
+            break;
+#endif
+#ifdef USE_HARD_DISK
+        case HARD_DISK:
+            for (int d = 0; d < USE_HARD_DISK; d++) {
+                if (emu->is_hard_disk_inserted(d) && strcmp(emu->hard_disk_status[d].path, fullPath.c_str()) == 0) {
+                    label += "[HD" + std::to_string(d + 1) + "] ";
+                    if (d == currentDrv) isCurrentDrive = true;
+                }
+            }
+            break;
+#endif
+#ifdef USE_COMPACT_DISC
+        case COMPACT_DISC:
+            for (int d = 0; d < USE_COMPACT_DISC; d++) {
+                if (emu->is_compact_disc_inserted(d) && strcmp(emu->compact_disc_status[d].path, fullPath.c_str()) == 0) {
+                    label += (USE_COMPACT_DISC > 1) ? ("[CD" + std::to_string(d + 1) + "] ") : "[CD] ";
+                    if (d == currentDrv) isCurrentDrive = true;
+                }
+            }
+            break;
+#endif
+#ifdef USE_CART
+        case CARTRIDGE:
+            for (int d = 0; d < USE_CART; d++) {
+                if (emu->is_cart_inserted(d) && strcmp(emu->cart_status[d].path, fullPath.c_str()) == 0) {
+                    label += (USE_CART > 1) ? ("[CART" + std::to_string(d + 1) + "] ") : "[CART] ";
+                    if (d == currentDrv) isCurrentDrive = true;
+                }
+            }
+            break;
+#endif
+#ifdef USE_BUBBLE
+        case BUBBLE_CASETTE:
+            for (int d = 0; d < USE_BUBBLE; d++) {
+                if (emu->is_bubble_casette_inserted(d) && strcmp(emu->bubble_casette_status[d].path, fullPath.c_str()) == 0) {
+                    label += "[BUBBLE" + std::to_string(d + 1) + "] ";
+                    if (d == currentDrv) isCurrentDrive = true;
+                }
+            }
+            break;
+#endif
+        default:
+            break;
+    }
+    return label;
+}
+
 void selectDialog(struct android_app *state, const char *message, const char *addPath, const char *recentFiles) {
     char long_message[_MAX_PATH+33];
     fileList.clear();
@@ -6943,7 +7029,6 @@ void selectDialog(struct android_app *state, const char *message, const char *ad
             currentBaseDir = std::string(dirPath);
             currentSelectMessage = std::string(message);
 
-            // 前回選択したフォルダが保存されていて実在すれば、そこから開く
             // 前回選択したフォルダが保存されていて実在すれば、そこから開く
             const char *savedDir = nullptr;
 #ifdef USE_CART
@@ -7032,9 +7117,16 @@ void selectDialog(struct android_app *state, const char *message, const char *ad
             }
 
             // ファイル一覧を追加
+            int mountedIndex = 0;
             for (const auto& filename : tempFileList) {
-                filenameList += ";" + filename;
-                fileList.push_back(targetDirPath + "/" + filename);
+                std::string fullFilePath = targetDirPath + "/" + filename;
+                bool isCurrentDrive = false;
+                std::string prefix = getMountedMediaLabel(fullFilePath, isCurrentDrive);
+                filenameList += ";" + prefix + filename;
+                fileList.push_back(fullFilePath);
+                if (isCurrentDrive) {
+                    mountedIndex = static_cast<int>(fileList.size()) - 1;
+                }
             }
 
             // スクロール位置を合わせるインデックスを検索
@@ -7048,12 +7140,14 @@ void selectDialog(struct android_app *state, const char *message, const char *ad
                     }
                 }
                 focusTargetPath = "";
+            } else if (mountedIndex > 0) {
+                targetIndex = mountedIndex;
             }
 
             showAlert(state, currentSelectMessage.c_str(), filenameList.c_str(), true, MEDIA_SELECT, targetIndex);
         }
     } else {
-        // Recent（履歴）表示時は従来通り
+        // Recent（履歴）表示時もラベルと色を反映
         fileList.push_back("");
         std::vector<std::string> recentFilePaths;
         std::istringstream iss(recentFiles);
@@ -7073,8 +7167,10 @@ void selectDialog(struct android_app *state, const char *message, const char *ad
                 if (!filenameList.empty()) {
                     filenameList += ";";
                 }
+                bool isCurrentDrive = false;
+                std::string prefix = getMountedMediaLabel(filePath, isCurrentDrive);
                 std::string filename = filePath.substr(filePath.find_last_of("/\\") + 1);
-                filenameList += filename;
+                filenameList += prefix + filename;
                 fileList.push_back(filePath);
             }
             sprintf(long_message, "%s", message);
