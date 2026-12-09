@@ -8675,90 +8675,135 @@ Java_jp_matrix_shikarunochi_emulator_EmulatorActivity_fileSelectCallback(JNIEnv 
             }
         }
 
+        int targetDrv = fileSelectIconData[selectingIconIndex].driveNo;
         switch (fileSelectIconData[selectingIconIndex].fileSelectType) {
 
 #ifdef USE_FLOPPY_DISK
             case FLOPPY_DISK:
+                for (int d = 0; d < USE_FLOPPY_DISK; d++) {
+                    if (d != targetDrv && emu->is_floppy_disk_inserted(d) &&
+                        strcmp(emu->get_floppy_disk_path(d), filePath.c_str()) == 0 &&
+                        emu->d88_file[d].bank_num <= 1) {
+                        emu->close_floppy_disk(d);
+                    }
+                }
                 LOGI("Set floppy disk %s", filePath.c_str());
-                UPDATE_HISTORY(filePath.c_str(), config.recent_floppy_disk_path[fileSelectIconData[selectingIconIndex].driveNo]);
+                UPDATE_HISTORY(filePath.c_str(), config.recent_floppy_disk_path[targetDrv]);
                 emu->open_floppy_disk(
-                        fileSelectIconData[selectingIconIndex].driveNo,
+                        targetDrv,
                         filePath.c_str(),
                         0);
-                LOGI("D88 bankNo:%d", emu->d88_file[fileSelectIconData[selectingIconIndex].driveNo].bank_num);
-                if (emu->d88_file[fileSelectIconData[selectingIconIndex].driveNo].bank_num > 1) {
+                LOGI("D88 bankNo:%d", emu->d88_file[targetDrv].bank_num);
+                if (emu->d88_file[targetDrv].bank_num > 1) {
                     needSelectDiskBank = true;
-                    selectDiskDrive = fileSelectIconData[selectingIconIndex].driveNo;
+                    selectDiskDrive = targetDrv;
                 }
                 break;
 #endif
 #ifdef USE_HARD_DISK
             case HARD_DISK:
+                for (int d = 0; d < USE_HARD_DISK; d++) {
+                    if (d != targetDrv && emu->is_hard_disk_inserted(d) &&
+                        strcmp(emu->get_hard_disk_path(d), filePath.c_str()) == 0) {
+                        emu->close_hard_disk(d);
+                    }
+                }
                 LOGI("Set Hard disk %s", filePath.c_str());
-                UPDATE_HISTORY(filePath.c_str(), config.recent_hard_disk_path[fileSelectIconData[selectingIconIndex].driveNo]);
+                UPDATE_HISTORY(filePath.c_str(), config.recent_hard_disk_path[targetDrv]);
                 emu->open_hard_disk(
-                        fileSelectIconData[selectingIconIndex].driveNo,
+                        targetDrv,
                         filePath.c_str());
                 break;
 #endif
 #ifdef USE_COMPACT_DISC
             case COMPACT_DISC:
+                for (int d = 0; d < USE_COMPACT_DISC; d++) {
+                    if (d != targetDrv && emu->is_compact_disc_inserted(d) &&
+                        strcmp(emu->get_compact_disc_path(d), filePath.c_str()) == 0) {
+                        emu->close_compact_disc(d);
+                    }
+                }
                 LOGI("Set Compact disk %s", filePath.c_str());
-                UPDATE_HISTORY(filePath.c_str(), config.recent_compact_disc_path[fileSelectIconData[selectingIconIndex].driveNo]);
+                UPDATE_HISTORY(filePath.c_str(), config.recent_compact_disc_path[targetDrv]);
                 emu->open_compact_disc(
-                    fileSelectIconData[selectingIconIndex].driveNo,
+                    targetDrv,
                     filePath.c_str());
-            break;
+                break;
 #endif
 #ifdef USE_TAPE
             case CASETTE_TAPE:
+                for (int d = 0; d < USE_TAPE; d++) {
+                    if (d != targetDrv && emu->is_tape_inserted(d) &&
+                        strcmp(emu->get_tape_path(d), filePath.c_str()) == 0) {
+                        emu->close_tape(d);
+                    }
+                }
                 LOGI("Set Casette tape %s", filePath.c_str());
-                UPDATE_HISTORY(filePath.c_str(), config.recent_tape_path[0]);
-                if (emu->is_tape_inserted(0)) {
-                    emu->close_tape(0);
+                UPDATE_HISTORY(filePath.c_str(), config.recent_tape_path[targetDrv]);
+                if (emu->is_tape_inserted(targetDrv)) {
+                    emu->close_tape(targetDrv);
                 }
                 if (extendMenuCmtPlay) {
-                    emu->play_tape(0, filePath.c_str());
+                    emu->play_tape(targetDrv, filePath.c_str());
                 } else {
-                    emu->rec_tape(0, filePath.c_str());
+                    emu->rec_tape(targetDrv, filePath.c_str());
                 }
                 break;
 #endif
 #ifdef USE_QUICK_DISK
             case QUICK_DISK:
-                LOGI("Set Quick disk %s", filePath.c_str());
-                UPDATE_HISTORY(filePath.c_str(), config.recent_quick_disk_path[0]);
-                if (emu->is_quick_disk_inserted(0)) {
-                    emu->close_quick_disk(0);
+                for (int d = 0; d < USE_QUICK_DISK; d++) {
+                    if (d != targetDrv && emu->is_quick_disk_inserted(d) &&
+                        strcmp(emu->get_quick_disk_path(d), filePath.c_str()) == 0) {
+                        emu->close_quick_disk(d);
+                    }
                 }
-                emu->open_quick_disk(0, filePath.c_str());
+                LOGI("Set Quick disk %s", filePath.c_str());
+                UPDATE_HISTORY(filePath.c_str(), config.recent_quick_disk_path[targetDrv]);
+                if (emu->is_quick_disk_inserted(targetDrv)) {
+                    emu->close_quick_disk(targetDrv);
+                }
+                emu->open_quick_disk(targetDrv, filePath.c_str());
                 break;
 #endif
 #ifdef USE_CART
             case CARTRIDGE:
+                for (int d = 0; d < USE_CART; d++) {
+                    if (d != targetDrv && emu->is_cart_inserted(d) &&
+                        strcmp(emu->get_cart_path(d), filePath.c_str()) == 0) {
+                        emu->close_cart(d);
+                    }
+                }
                 LOGI("Set Cartridge %s", filePath.c_str());
-                UPDATE_HISTORY(filePath.c_str(), config.recent_cart_path[fileSelectIconData[selectingIconIndex].driveNo]);
-                emu->open_cart(fileSelectIconData[selectingIconIndex].driveNo, filePath.c_str());
+                UPDATE_HISTORY(filePath.c_str(), config.recent_cart_path[targetDrv]);
+                emu->open_cart(targetDrv, filePath.c_str());
                 break;
 #endif
 #ifdef USE_BUBBLE
-                case BUBBLE_CASETTE:
+            case BUBBLE_CASETTE:
+                for (int d = 0; d < USE_BUBBLE; d++) {
+                    if (d != targetDrv && emu->is_bubble_casette_inserted(d) &&
+                        strcmp(emu->get_bubble_casette_path(d), filePath.c_str()) == 0 &&
+                        emu->b77_file[d].bank_num <= 1) {
+                        emu->close_bubble_casette(d);
+                    }
+                }
                 LOGI("Set Bubble casette %s", filePath.c_str());
-                UPDATE_HISTORY(filePath.c_str(), config.recent_bubble_casette_path[fileSelectIconData[selectingIconIndex].driveNo]);
+                UPDATE_HISTORY(filePath.c_str(), config.recent_bubble_casette_path[targetDrv]);
                 emu->open_bubble_casette(
-                    fileSelectIconData[selectingIconIndex].driveNo,
+                    targetDrv,
                     filePath.c_str(),
                     0);
-            break;
+                break;
 #endif
 #ifdef USE_BINARY_FILE
-                case BINARY:
+            case BINARY:
                 LOGI("Set Binary %s", filePath.c_str());
-                UPDATE_HISTORY(filePath.c_str(), config.recent_binary_path[0]);
+                UPDATE_HISTORY(filePath.c_str(), config.recent_binary_path[targetDrv]);
                 if (extendMenuBinaryLoad) {
-                    emu->load_binary(fileSelectIconData[selectingIconIndex].driveNo, filePath.c_str());
+                    emu->load_binary(targetDrv, filePath.c_str());
                 } else {
-                    emu->save_binary(fileSelectIconData[selectingIconIndex].driveNo, filePath.c_str());
+                    emu->save_binary(targetDrv, filePath.c_str());
                 }
                 break;
 #endif
