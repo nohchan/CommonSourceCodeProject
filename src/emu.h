@@ -483,6 +483,7 @@ public:
 	uint32_t floppy_disk_indicator_color();
 #endif
 #ifdef USE_QUICK_DISK
+	bool create_blank_quick_disk(const _TCHAR* file_path);
 	void open_quick_disk(int drv, const _TCHAR* file_path);
 	void close_quick_disk(int drv);
 #if !defined(__ANDROID__)
