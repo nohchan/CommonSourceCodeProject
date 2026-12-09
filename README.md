@@ -15,6 +15,11 @@
 * (PC-6001 / mkII / mkIISR / 6601 / 6601SR)
   - PC6001VX ベースのコア移植により、全5機種の起動・テープ・カートリッジ・FDD（`.d88` / `.dsk` 自動変換）に対応
   - 初代 PC-6001 のメニューから 16KB / 32KB（16KB RAM Cart）のワンタップ切り替えに対応
+* (MZ-1500)
+  - EMU::create_blank_quick_disk() を実装し、ブランク .qdf（81,936バイト）の生成に対応
+  - MZ-1500 メニューの QD に「Insert Blank Quick Disk」項目（ID_OPEN_BLANK_QD1/2）を追加
+  - ブランクディスク作成時に直前に開いていたゲームサブフォルダを保存先として維持
+  - 作成完了後にそのまま QD ドライブへ自動挿入し、履歴・設定を即時保存
  
 ## Screenshots
 
@@ -31,9 +36,11 @@
 <table>
   <tr>
     <td width="33%" align="center"><img src="screenshots/msx_Iligks_episode_IV.jpg" alt="Iligks"></td>
+    <td width="33%" align="center"><img src="screenshots/mz1500_dezeniland.jpg" alt="Dezeni"></td>
   </tr>
   <tr>
     <td valign="top" width="33%" align="center">イリーガス EpisodeIV(MSX)</td>
+    <td valign="top" width="33%" align="center">「Insert Blank Quick Disk」項目追加(MZ-1500)</td>
   </tr>
   <tr>
     <td width="33%" align="center"><img src="screenshots/P60_xevious.jpg" alt="Xevious"></td>
@@ -42,7 +49,7 @@
   </tr>
   <tr>
     <td valign="top" width="33%" align="center">PC-6001 画面</td>
-    <td valign="top" width="33%" align="center">PC-6001　RAM切り替え画面</td>
+    <td valign="top" width="33%" align="center">RAM切り替え画面(PC-6001)</td>
     <td valign="top" width="33%" align="center">PC-6001mk2 画面</td>
   </tr>
   <tr>
