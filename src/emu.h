@@ -462,6 +462,7 @@ public:
 	void open_cart(int drv, const _TCHAR* file_path);
 	void close_cart(int drv);
 	bool is_cart_inserted(int drv);
+	const _TCHAR* get_cart_path(int drv) { return cart_status[drv].path; }
 #endif
 #ifdef USE_FLOPPY_DISK
 	struct {
@@ -481,6 +482,7 @@ public:
 	bool is_floppy_disk_protected(int drv);
 	uint32_t is_floppy_disk_accessed();
 	uint32_t floppy_disk_indicator_color();
+	const _TCHAR* get_floppy_disk_path(int drv) { return floppy_disk_status[drv].path; }
 #endif
 #ifdef USE_QUICK_DISK
 	bool create_blank_quick_disk(const _TCHAR* file_path);
@@ -491,6 +493,7 @@ public:
 #endif
 	bool is_quick_disk_inserted(int drv);
 	uint32_t is_quick_disk_accessed();
+	const _TCHAR* get_quick_disk_path(int drv) { return quick_disk_status[drv].path; }
 #endif
 #ifdef USE_HARD_DISK
 	bool create_blank_hard_disk(const _TCHAR* file_path, int sector_size, int sectors, int surfaces, int cylinders);
@@ -498,6 +501,7 @@ public:
 	void close_hard_disk(int drv);
 	bool is_hard_disk_inserted(int drv);
 	uint32_t is_hard_disk_accessed();
+	const _TCHAR* get_hard_disk_path(int drv) { return hard_disk_status[drv].path; }
 #endif
 #ifdef USE_TAPE
 	void play_tape(int drv, const _TCHAR* file_path);
@@ -514,12 +518,14 @@ public:
 	void push_fast_rewind(int drv);
 	void push_apss_forward(int drv);
 	void push_apss_rewind(int drv);
+	const _TCHAR* get_tape_path(int drv) { return tape_status[drv].path; }
 #endif
 #ifdef USE_COMPACT_DISC
 	void open_compact_disc(int drv, const _TCHAR* file_path);
 	void close_compact_disc(int drv);
 	bool is_compact_disc_inserted(int drv);
 	uint32_t is_compact_disc_accessed();
+	const _TCHAR* get_compact_disc_path(int drv) { return compact_disc_status[drv].path; }
 #endif
 #ifdef USE_LASER_DISC
 	void open_laser_disc(int drv, const _TCHAR* file_path);
@@ -543,6 +549,7 @@ public:
 	bool is_bubble_casette_inserted(int drv);
 	void is_bubble_casette_protected(int drv, bool value);
 	bool is_bubble_casette_protected(int drv);
+	const _TCHAR* get_bubble_casette_path(int drv) { return bubble_casette_status[drv].path; }
 #endif
 #ifdef USE_LED_DEVICE
 	uint32_t get_led_status();
