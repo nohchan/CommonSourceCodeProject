@@ -731,7 +731,21 @@ public class EmulatorActivity extends NativeActivity {
 
             private void validateAndProcessInput(AlertDialog dialog) {
                 String enteredText = input.getText().toString().trim();
-                String fullFilename = enteredText.endsWith(extension) ? enteredText : enteredText + extension;
+                String lowerText = enteredText.toLowerCase();
+                String lowerExt = extension.toLowerCase();
+
+                boolean hasValidExt = lowerText.endsWith(lowerExt);
+                if (!hasValidExt) {
+                    if (lowerExt.equals(".qdf") && (lowerText.endsWith(".q20") || lowerText.endsWith(".mzt"))) {
+                        hasValidExt = true;
+                    } else if (lowerExt.equals(".d88") && lowerText.endsWith(".d77")) {
+                        hasValidExt = true;
+                    } else if ((lowerExt.equals(".cas") || lowerExt.equals(".cmt") || lowerExt.equals(".tap")) &&
+                            (lowerText.endsWith(".cas") || lowerText.endsWith(".cmt") || lowerText.endsWith(".mzt") || lowerText.endsWith(".tap"))) {
+                        hasValidExt = true;
+                    }
+                }
+                String fullFilename = hasValidExt ? enteredText : enteredText + extension;
 
                 List<String> existingFiles = Arrays.asList(itemList.toLowerCase().split(";"));
                 if (!enteredText.isEmpty()) {
