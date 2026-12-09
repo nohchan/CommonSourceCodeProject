@@ -8328,7 +8328,9 @@ Java_jp_matrix_shikarunochi_emulator_EmulatorActivity_newFileCallback(JNIEnv *en
                 if (check_file_extension(path, ".d88") || check_file_extension(path, ".d77")) {
                     UPDATE_HISTORY(path, config.recent_floppy_disk_path[drv]);
                     if (emu->create_blank_floppy_disk(path, floppyType)) {
-                        strcpy(config.initial_floppy_disk_dir, get_parent_dir(path));
+                        strcpy(config.initial_floppy_disk_dir, parentPath);
+                        focusTargetPath = path;
+                        save_config(configPath);
                         emu->open_floppy_disk(drv, path, 0);
                     }
                 }
@@ -8340,7 +8342,9 @@ Java_jp_matrix_shikarunochi_emulator_EmulatorActivity_newFileCallback(JNIEnv *en
                 if (check_file_extension(path, ".hdi")) {
                     if(emu->create_blank_hard_disk(path, hd1, hd2, hd3, hd4)) {
                         UPDATE_HISTORY(path, config.recent_hard_disk_path[drv]);
-                        strcpy(config.initial_hard_disk_dir, get_parent_dir(path));
+                        strcpy(config.initial_hard_disk_dir, parentPath);
+                        focusTargetPath = path;
+                        save_config(configPath);
                         emu->open_hard_disk(drv, path);
                     }
                 }
@@ -8351,6 +8355,9 @@ Java_jp_matrix_shikarunochi_emulator_EmulatorActivity_newFileCallback(JNIEnv *en
                 // ファイル拡張子が大文字小文字を区別せず ".cas" または ".cmt" または ".mzt" または ".tap" の時か確認する
                 if (check_file_extension(path, ".tap") || check_file_extension(path, ".cas") || check_file_extension(path, ".cmt") || check_file_extension(path, ".mzt")) {
                     UPDATE_HISTORY(path, config.recent_tape_path[drv]);
+                    strcpy(config.initial_tape_dir, parentPath);
+                    focusTargetPath = path;
+                    save_config(configPath);
                     LOGI("Selected file: %s", path);
                     LOGI("Drive: %d", drv);
                     if (emu->is_tape_inserted(drv)) {
@@ -8376,7 +8383,9 @@ Java_jp_matrix_shikarunochi_emulator_EmulatorActivity_newFileCallback(JNIEnv *en
                 if (check_file_extension(path, ".qdf") || check_file_extension(path, ".mzt") || check_file_extension(path, ".q20")) {
                     if (emu->create_blank_quick_disk(path)) {
                         UPDATE_HISTORY(path, config.recent_quick_disk_path[drv]);
-                        strcpy(config.initial_quick_disk_dir, get_parent_dir(path));
+                        strcpy(config.initial_quick_disk_dir, parentPath);
+                        focusTargetPath = path;
+                        save_config(configPath);
                         if (emu->is_quick_disk_inserted(drv)) {
                             emu->close_quick_disk(drv);
                         }
