@@ -10,6 +10,11 @@
   - 全機種のソフトキーボード反応改善（KEY_KEEP_FRAMES = 8）
   - GitHub Actions の全機種並列・64bit特化による爆速ビルド化（時間かかるので😅）
   - フォルダ記憶＆[UP] 時の即座位置復元
+  - EMU に各メディア（FD / QD / CMT / CART / HDD / CD / BUBBLE）の挿入中ファイルパス取得関数を追加
+  - メディア選択ダイアログ（通常一覧・Recent履歴）で現在マウント中のファイルにドライブ番号ラベル（[FD1] / [QD] / [CMT] / [CART1] 等）を付与し、背景色を薄い緑色で強調表示
+  - 現在選択中ドライブに挿入中のファイルがある場合は、ダイアログ表示時にその項目へ自動スクロール
+  - 他ドライブ／スロットに同じ単一イメージファイルが挿入済みの状態で別ドライブへ挿入した際、元のドライブ側を自動イジェクトする排他処理を追加
+
 * (MSX)
   - MSXの16KB ROM（TEXT ポインタ起動）の対応
 * (PC-6001 / mkII / mkIISR / 6601 / 6601SR)
@@ -25,11 +30,13 @@
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="screenshots/x1_rootdir.jpg" alt="RootDir"></td>
-    <td width="50%" align="center"><img src="screenshots/x1_subdir.jpg" alt="SubDir"></td>
+    <td width="33%" align="center"><img src="screenshots/x1_rootdir.jpg" alt="RootDir"></td>
+    <td width="33%" align="center"><img src="screenshots/x1_subdir.jpg" alt="SubDir"></td>
+    <td width="33%" align="center"><img src="screenshots/mz2500_saga.jpg" alt="Saga"></td>
   </tr>
   <tr>
-    <td colspan="2" align="center">１クリックでルートとサブディレクトリを切り替えるゲーム選択画面（X1TurboZ画面）</td>
+    <td colspan="2" align="center">１クリックでルートとサブディレクトリを切り替えるゲーム選択画面（X1TurboZ）</td>
+    <td valign="top" width="33%" align="center">現在マウント中のファイルにドライブ番号ラベルを付与画面(MZ-2500)</td>
   </tr>
 </table>
 
