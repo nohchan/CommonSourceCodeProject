@@ -223,6 +223,7 @@ void select_d88_bank(int drv, int index);
 #endif
 #ifdef USE_QUICK_DISK
 void open_quick_disk_dialog(struct android_app *app, int drive);
+void open_blank_quick_disk_dialog(struct android_app *app, int drv);
 void open_recent_quick_disk(int drv, int index);
 #endif
 #ifdef USE_HARD_DISK
@@ -2841,8 +2842,8 @@ void EventProc(engine* engine, MenuNode menuNode)
 #endif
 #endif
 #ifdef USE_QUICK_DISK
-                    #if USE_QUICK_DISK >= 1
-#define QD_MENU_ITEMS(drv, ID_OPEN_QD, ID_CLOSE_QD, ID_RECENT_QD) \
+#if USE_QUICK_DISK >= 1
+#define QD_MENU_ITEMS(drv, ID_OPEN_QD, ID_CLOSE_QD, ID_OPEN_BLANK_QD, ID_RECENT_QD) \
                 case ID_OPEN_QD: \
                     if(emu) { \
                         open_quick_disk_dialog(app, drv); \
@@ -2853,16 +2854,21 @@ void EventProc(engine* engine, MenuNode menuNode)
                         emu->close_quick_disk(drv); \
                     } \
                     break; \
+                case ID_OPEN_BLANK_QD: \
+                    if(emu) { \
+                        open_blank_quick_disk_dialog(app, drv); \
+                    } \
+                    break; \
                 case ID_RECENT_QD + 0: case ID_RECENT_QD + 1: case ID_RECENT_QD + 2: case ID_RECENT_QD + 3: \
                 case ID_RECENT_QD + 4: case ID_RECENT_QD + 5: case ID_RECENT_QD + 6: case ID_RECENT_QD + 7: \
                     if(emu) { \
                         openRecentQuickDiskDialog(app, drv); \
                     } \
                     break;
-                QD_MENU_ITEMS(0, ID_OPEN_QD1, ID_CLOSE_QD1, ID_RECENT_QD1)
+                QD_MENU_ITEMS(0, ID_OPEN_QD1, ID_CLOSE_QD1, ID_OPEN_BLANK_QD1, ID_RECENT_QD1)
 #endif
 #if USE_QUICK_DISK >= 2
-                QD_MENU_ITEMS(1, ID_OPEN_QD2, ID_CLOSE_QD2, ID_RECENT_QD2)
+                QD_MENU_ITEMS(1, ID_OPEN_QD2, ID_CLOSE_QD2, ID_OPEN_BLANK_QD2, ID_RECENT_QD2)
 #endif
 #endif
 #ifdef USE_HARD_DISK
@@ -4237,6 +4243,12 @@ void open_quick_disk_dialog(struct android_app *app, int drive) {
     selectMedia(app, drive + offset);
 }
 #endif
+
+void open_blank_quick_disk_dialog(struct android_app *app, int drv)
+{
+    MediaInfo mediaInfo = {drv, QUICK_DISK};
+    createBlankDisk(app, &mediaInfo);
+}
 
 void open_recent_quick_disk(int drv, int index)
 {
@@ -7183,6 +7195,36 @@ void createBlankDisk(struct android_app *state, MediaInfo *mediaInfo) {
     char dirPath[_MAX_PATH];
     sprintf(dirPath, "%s%s", aplicationPath, addPath.c_str());
 
+    // ★追加：メディア種別ごとに、前回選択したサブフォルダがあればそこを保存先にする
+    const char *savedDir = nullptr;
+    switch (mediaInfo->fileSelectType) {
+#ifdef USE_FLOPPY_DISK
+        case FLOPPY_DISK:  savedDir = config.initial_floppy_disk_dir; break;
+#endif
+#ifdef USE_QUICK_DISK
+        case QUICK_DISK:   savedDir = config.initial_quick_disk_dir;  break;
+#endif
+#ifdef USE_HARD_DISK
+        case HARD_DISK:    savedDir = config.initial_hard_disk_dir;   break;
+#endif
+#ifdef USE_TAPE
+        case CASETTE_TAPE: savedDir = config.initial_tape_dir;        break;
+#endif
+        default: break;
+    }
+
+    std::string targetAddPath = addPath;
+    if (savedDir != nullptr && savedDir[0] != '\0' &&
+        strncmp(savedDir, dirPath, strlen(dirPath)) == 0 &&
+        check_dir_exists(savedDir)) {
+        strcpy(dirPath, savedDir);
+        targetAddPath = std::string(dirPath).substr(strlen(aplicationPath));
+    }
+
+    if (!check_dir_exists(dirPath)) {
+        create_dir(dirPath);
+    }
+
     DIR *dir;
     struct dirent *dp;
     dir = opendir(dirPath);
@@ -7214,7 +7256,7 @@ void createBlankDisk(struct android_app *state, MediaInfo *mediaInfo) {
             filenameList.c_str(),
             fileExtension.c_str(),
             mediaInfo,
-            addPath.c_str());
+            targetAddPath.c_str());
 }
 
 #endif
