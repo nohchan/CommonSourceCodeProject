@@ -31,28 +31,28 @@
 <table>
   <tr>
     <td width="33%" align="center"><img src="screenshots/msx_Iligks_episode_IV.jpg" alt="Iligks"></td>
-    <td width="33%" align="center"><img src="screenshots/P60_xevious.jpg" alt="Xevious"></td>
-    <td width="33%" align="center"><img src="screenshots/p60_32k.jpg" alt="32k"></td>
   </tr>
   <tr>
     <td valign="top" width="33%" align="center">イリーガス EpisodeIV(MSX)</td>
+  </tr>
+  <tr>
+    <td width="33%" align="center"><img src="screenshots/P60_xevious.jpg" alt="Xevious"></td>
+    <td width="33%" align="center"><img src="screenshots/p60_32k.jpg" alt="32k"></td>
+    <td width="33%" align="center"><img src="screenshots/p60mk2_mario.jpg" alt="Mario"></td>
+  </tr>
+  <tr>
     <td valign="top" width="33%" align="center">PC-6001 画面</td>
     <td valign="top" width="33%" align="center">PC-6001　RAM切り替え画面</td>
+    <td valign="top" width="33%" align="center">PC-6001mk2 画面</td>
   </tr>
   <tr>
-    <td width="33%" align="center"><img src="screenshots/p60mk2_mario.jpg" alt="Mario"></td>
     <td width="33%" align="center"><img src="screenshots/p60mk2sr_hydlide.jpg" alt="Hydlide"></td>
     <td width="33%" align="center"><img src="screenshots/p66_grobda.jpg" alt="Grobda"></td>
-  </tr>
-  <tr>
-    <td valign="top" width="33%" align="center">PC-6001mk2 画面</td>
-    <td valign="top" width="33%" align="center">PC-6001mk2SR 画面</td>
-    <td valign="top" width="33%" align="center">PC-6601 画面</td>
-  </tr>
-  <tr>
     <td width="33%" align="center"><img src="screenshots/p66sr_disk.jpg" alt="Disk"></td>
   </tr>
   <tr>
+    <td valign="top" width="33%" align="center">PC-6001mk2SR 画面</td>
+    <td valign="top" width="33%" align="center">PC-6601 画面</td>
     <td valign="top" width="33%" align="center">PC-6601SR 画面</td>
   </tr>
 </table>
