@@ -2,124 +2,78 @@
 //
 //	X68000 EMULATOR "XM6"
 //
-//	Copyright (C) 2001-2006 ‚o‚hD(ytanaka@ipc-tokai.or.jp)
-//	[ ƒtƒ@ƒCƒ‹ƒpƒX ]
+//	Copyright (C) 2001-2006 ï¼°ï¼©ï¼(ytanaka@ipc-tokai.or.jp)
+//	[ ãƒ•ã‚¡ã‚¤ãƒ«ãƒ‘ã‚¹ ]
 //
 //---------------------------------------------------------------------------
 
 #if !defined(filepath_h)
 #define filepath_h
 
-#if defined(_WIN32)
-
-//---------------------------------------------------------------------------
-//
-//	’è”’è‹`
-//
-//---------------------------------------------------------------------------
 #define FILEPATH_MAX		_MAX_PATH
 
-//===========================================================================
-//
-//	ƒtƒ@ƒCƒ‹ƒpƒX
-//	¦‘ã“ü‰‰Zq‚ğ—pˆÓ‚·‚é‚±‚Æ
-//
-//===========================================================================
 class Filepath
 {
 public:
-	// ƒVƒXƒeƒ€ƒtƒ@ƒCƒ‹í•Ê
 	enum SysFileType {
-		IPL,							// IPL(version 1.00)
-		IPLXVI,							// IPL(version 1.10)
-		IPLCompact,						// IPL(version 1.20)
-		IPL030,							// IPL(version 1.30)Œã”¼
-		ROM030,							// IPL(version 1.30)‘O”¼
-		CG,								// CG
-		CGTMP,							// CG(Win‡¬)
-		SCSIInt,						// SCSI(“à‘ )
-		SCSIExt,						// SCSI(ŠO•t)
-		SRAM							// SRAM
+		IPL,
+		IPLXVI,
+		IPLCompact,
+		IPL030,
+		ROM030,
+		CG,
+		CGTMP,
+		SCSIInt,
+		SCSIExt,
+		SRAM
 	};
 
 public:
 	Filepath();
-										// ƒRƒ“ƒXƒgƒ‰ƒNƒ^
 	virtual ~Filepath();
-										// ƒfƒXƒgƒ‰ƒNƒ^
 	Filepath& operator=(const Filepath& path);
-										// ‘ã“ü
 
 	void FASTCALL Clear();
-										// ƒNƒŠƒA
 	void FASTCALL SysFile(SysFileType sys);
-										// ƒtƒ@ƒCƒ‹İ’è(ƒVƒXƒeƒ€)
 	void FASTCALL SetPath(LPCTSTR lpszPath);
-										// ƒtƒ@ƒCƒ‹İ’è(ƒ†[ƒU)
 	void FASTCALL SetBaseDir();
-										// ƒx[ƒXƒfƒBƒŒƒNƒgƒŠİ’è
 	void FASTCALL SetBaseFile();
-										// ƒx[ƒXƒfƒBƒŒƒNƒgƒŠ{ƒtƒ@ƒCƒ‹–¼İ’è
 
 	BOOL FASTCALL IsClear() const;
-										// ƒNƒŠƒA‚³‚ê‚Ä‚¢‚é‚©
 	LPCTSTR FASTCALL GetPath() const	{ return m_szPath; }
-										// ƒpƒX–¼æ“¾
 	const char* FASTCALL GetShort() const;
-										// ƒVƒ‡[ƒg–¼æ“¾(const char*)
 	LPCTSTR FASTCALL GetFileExt() const;
-										// ƒVƒ‡[ƒg–¼æ“¾(LPCTSTR)
 	BOOL FASTCALL CmpPath(const Filepath& path) const;
-										// ƒpƒX”äŠr
 
 	static void FASTCALL ClearDefaultDir();
-										// ƒfƒtƒHƒ‹ƒfƒBƒŒƒNƒgƒŠ‚ğ‰Šú‰»
 	static void FASTCALL SetDefaultDir(LPCTSTR lpszPath);
-										// ƒfƒtƒHƒ‹ƒgƒfƒBƒŒƒNƒgƒŠ‚Éİ’è
 	static LPCTSTR FASTCALL GetDefaultDir();
-										// ƒfƒtƒHƒ‹ƒgƒfƒBƒŒƒNƒgƒŠæ“¾
+	static void FASTCALL SetSystemDir(LPCTSTR lpszPath);
 
 	BOOL FASTCALL Save(Fileio *fio, int ver);
-										// ƒZ[ƒu
 	BOOL FASTCALL Load(Fileio *fio, int ver);
-										// ƒ[ƒh
 
 private:
 	void FASTCALL Split();
-										// ƒpƒX•ªŠ„
 	void FASTCALL Make();
-										// ƒpƒX‡¬
 	void FASTCALL SetCurDir();
-										// ƒJƒŒƒ“ƒgƒfƒBƒŒƒNƒgƒŠİ’è
 	BOOL FASTCALL IsUpdate() const;
-										// ƒZ[ƒuŒã‚ÌXV‚ ‚è‚©
-	void FASTCALL GetUpdateTime(FILETIME *pSaved, FILETIME *pCurrent ) const;
-										// ƒZ[ƒuŒã‚ÌŠÔî•ñ‚ğæ“¾
+	void FASTCALL GetUpdateTime(FILETIME *pSaved, FILETIME *pCurrent) const;
+
 	TCHAR m_szPath[_MAX_PATH];
-										// ƒtƒ@ƒCƒ‹ƒpƒX
 	TCHAR m_szDrive[_MAX_DRIVE];
-										// ƒhƒ‰ƒCƒu
 	TCHAR m_szDir[_MAX_DIR];
-										// ƒfƒBƒŒƒNƒgƒŠ
 	TCHAR m_szFile[_MAX_FNAME];
-										// ƒtƒ@ƒCƒ‹
 	TCHAR m_szExt[_MAX_EXT];
-										// Šg’£q
 	BOOL m_bUpdate;
-										// ƒZ[ƒuŒã‚ÌXV‚ ‚è
 	FILETIME m_SavedTime;
-										// ƒZ[ƒu‚Ì“ú•t
 	FILETIME m_CurrentTime;
-										// Œ»İ‚Ì“ú•t
+
 	static LPCTSTR SystemFile[];
-										// ƒVƒXƒeƒ€ƒtƒ@ƒCƒ‹
 	static char ShortName[_MAX_FNAME + _MAX_DIR];
-										// ƒVƒ‡[ƒg–¼(char)
 	static TCHAR FileExt[_MAX_FNAME + _MAX_DIR];
-										// ƒVƒ‡[ƒg–¼(TCHAR)
 	static TCHAR DefaultDir[_MAX_PATH];
-										// ƒfƒtƒHƒ‹ƒgƒfƒBƒŒƒNƒgƒŠ
+	static TCHAR SystemDir[_MAX_PATH];
 };
 
-#endif	// _WIN32
 #endif	// filepath_h

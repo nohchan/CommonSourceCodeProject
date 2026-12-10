@@ -2,8 +2,8 @@
 //
 //	X68000 EMULATOR "XM6"
 //
-//	Copyright (C) 2001-2006 ÇoÇhÅD(ytanaka@ipc-tokai.or.jp)
-//	[ ÉtÉ@ÉCÉãI/O ]
+//	Copyright (C) 2001-2006 Ôº∞Ôº©Ôºé(ytanaka@ipc-tokai.or.jp)
+//	[ „Éï„Ç°„Ç§„É´I/O ]
 //
 //---------------------------------------------------------------------------
 
@@ -12,289 +12,133 @@
 #include "filepath.h"
 #include "fileio.h"
 
-#if defined(_WIN32)
-
-//===========================================================================
-//
-//	ÉtÉ@ÉCÉãI/O
-//
-//===========================================================================
-
-//---------------------------------------------------------------------------
-//
-//	ÉRÉìÉXÉgÉâÉNÉ^
-//
-//---------------------------------------------------------------------------
 Fileio::Fileio()
 {
-	// ÉèÅ[ÉNèâä˙âª
 	handle = -1;
 }
 
-//---------------------------------------------------------------------------
-//
-//	ÉfÉXÉgÉâÉNÉ^
-//
-//---------------------------------------------------------------------------
 Fileio::~Fileio()
 {
-	ASSERT(handle == -1);
-
-	// ReleaseÇ≈ÇÃà¿ëSçÙ
 	Close();
 }
 
-//---------------------------------------------------------------------------
-//
-//	ÉçÅ[Éh
-//
-//---------------------------------------------------------------------------
 BOOL FASTCALL Fileio::Load(const Filepath& path, void *buffer, int size)
 {
-	ASSERT(this);
-	ASSERT(buffer);
-	ASSERT(size > 0);
-	ASSERT(handle < 0);
-
-	// ÉIÅ[ÉvÉì
-	if (!Open(path, ReadOnly)) {
-		return FALSE;
-	}
-
-	// ì«Ç›çûÇ›
+	if (!Open(path, ReadOnly)) return FALSE;
 	if (!Read(buffer, size)) {
 		Close();
 		return FALSE;
 	}
-
-	// ÉNÉçÅ[ÉY
 	Close();
-
 	return TRUE;
 }
 
-//---------------------------------------------------------------------------
-//
-//	ÉZÅ[Éu
-//
-//---------------------------------------------------------------------------
 BOOL FASTCALL Fileio::Save(const Filepath& path, void *buffer, int size)
 {
-	ASSERT(this);
-	ASSERT(buffer);
-	ASSERT(size > 0);
-	ASSERT(handle < 0);
-
-	// ÉIÅ[ÉvÉì
-	if (!Open(path, WriteOnly)) {
-		return FALSE;
-	}
-
-	// ì«Ç›çûÇ›
+	if (!Open(path, WriteOnly)) return FALSE;
 	if (!Write(buffer, size)) {
 		Close();
 		return FALSE;
 	}
-
-	// ÉNÉçÅ[ÉY
 	Close();
-
 	return TRUE;
 }
 
-//---------------------------------------------------------------------------
-//
-//	ÉIÅ[ÉvÉì
-//
-//---------------------------------------------------------------------------
 BOOL FASTCALL Fileio::Open(LPCTSTR fname, OpenMode mode)
 {
-	ASSERT(this);
-	ASSERT(fname);
-	ASSERT(handle < 0);
-
-	// ÉkÉãï∂éöóÒÇ©ÇÁÇÃì«Ç›çûÇ›ÇÕïKÇ∏é∏îsÇ≥ÇπÇÈ
-	if (fname[0] == _T('\0')) {
+	if (!fname || fname[0] == _T('\0')) {
 		handle = -1;
 		return FALSE;
 	}
 
-	// ÉÇÅ[Éhï 
 	switch (mode) {
-		// ì«Ç›çûÇ›ÇÃÇ›
 		case ReadOnly:
-			handle = _topen(fname, _O_BINARY | _O_RDONLY);
+			handle = open(fname, O_RDONLY);
 			break;
-
-		// èëÇ´çûÇ›ÇÃÇ›
 		case WriteOnly:
-			handle = _topen(fname, _O_BINARY | _O_CREAT | _O_WRONLY | _O_TRUNC,
-						_S_IWRITE);
+			handle = open(fname, O_CREAT | O_WRONLY | O_TRUNC, 0666);
 			break;
-
-		// ì«Ç›èëÇ´óºï˚
 		case ReadWrite:
-			// CD-ROMÇ©ÇÁÇÃì«Ç›çûÇ›ÇÕRWÇ™ê¨å˜ÇµÇƒÇµÇ‹Ç§
-			if (_taccess(fname, 0x06) != 0) {
+			if (access(fname, R_OK | W_OK) != 0) {
 				return FALSE;
 			}
-			handle = _topen(fname, _O_BINARY | _O_RDWR);
+			handle = open(fname, O_RDWR);
 			break;
-
-		// ÉAÉyÉìÉh
 		case Append:
-			handle = _topen(fname, _O_BINARY | _O_CREAT | _O_WRONLY | _O_APPEND,
-						_S_IWRITE);
+			handle = open(fname, O_CREAT | O_WRONLY | O_APPEND, 0666);
 			break;
-
-		// ÇªÇÍà»äO
 		default:
-			ASSERT(FALSE);
-			break;
+			return FALSE;
 	}
 
-	// åãâ ï]âø
-	if (handle == -1) {
-		return FALSE;
-	}
-	ASSERT(handle >= 0);
-	return TRUE;
+	return (handle != -1) ? TRUE : FALSE;
 }
 
-//---------------------------------------------------------------------------
-//
-//	ÉIÅ[ÉvÉì
-//
-//---------------------------------------------------------------------------
 BOOL FASTCALL Fileio::Open(const Filepath& path, OpenMode mode)
 {
-	ASSERT(this);
-
 	return Open(path.GetPath(), mode);
 }
 
-//---------------------------------------------------------------------------
-//
-//	ì«Ç›çûÇ›
-//
-//---------------------------------------------------------------------------
+BOOL FASTCALL Filepath_ReadExact(int fd, void* buf, int size)
+{
+	uint8_t* p = (uint8_t*)buf;
+	int rem = size;
+	while (rem > 0) {
+		ssize_t n = read(fd, p, (size_t)rem);
+		if (n <= 0) return FALSE;
+		p += n;
+		rem -= (int)n;
+	}
+	return TRUE;
+}
+
 BOOL FASTCALL Fileio::Read(void *buffer, int size)
 {
-	int count;
-
-	ASSERT(this);
-	ASSERT(buffer);
-	ASSERT(size > 0);
-	ASSERT(handle >= 0);
-
-	// ì«Ç›çûÇ›
-	count = _read(handle, buffer, size);
-	if (count != size) {
-		return FALSE;
-	}
-
-	return TRUE;
+	if (handle < 0 || !buffer || size <= 0) return FALSE;
+	return Filepath_ReadExact(handle, buffer, size);
 }
 
-//---------------------------------------------------------------------------
-//
-//	èëÇ´çûÇ›
-//
-//---------------------------------------------------------------------------
 BOOL FASTCALL Fileio::Write(const void *buffer, int size)
 {
-	int count;
-
-	ASSERT(this);
-	ASSERT(buffer);
-	ASSERT(size > 0);
-	ASSERT(handle >= 0);
-
-	// ì«Ç›çûÇ›
-	count = _write(handle, buffer, size);
-	if (count != size) {
-		return FALSE;
+	if (handle < 0 || !buffer || size <= 0) return FALSE;
+	const uint8_t* p = (const uint8_t*)buffer;
+	int rem = size;
+	while (rem > 0) {
+		ssize_t n = write(handle, p, (size_t)rem);
+		if (n <= 0) return FALSE;
+		p += n;
+		rem -= (int)n;
 	}
-
 	return TRUE;
 }
 
-//---------------------------------------------------------------------------
-//
-//	ÉVÅ[ÉN
-//
-//---------------------------------------------------------------------------
 BOOL FASTCALL Fileio::Seek(long offset)
 {
-	ASSERT(this);
-	ASSERT(handle >= 0);
-	ASSERT(offset >= 0);
-
-	if (_lseek(handle, offset, SEEK_SET) != offset) {
-		return FALSE;
-	}
-
-	return TRUE;
+	if (handle < 0 || offset < 0) return FALSE;
+	return (lseek(handle, (off_t)offset, SEEK_SET) == (off_t)offset) ? TRUE : FALSE;
 }
 
-//---------------------------------------------------------------------------
-//
-//	ÉtÉ@ÉCÉãÉTÉCÉYéÊìæ
-//
-//---------------------------------------------------------------------------
 DWORD FASTCALL Fileio::GetFileSize() const
 {
-#if defined(_MSC_VER)
-	__int64 len;
-
-	ASSERT(this);
-	ASSERT(handle >= 0);
-
-	// ÉtÉ@ÉCÉãÉTÉCÉYÇ64bitÇ≈éÊìæ
-	len = _filelengthi64(handle);
-
-	// è„à Ç™Ç†ÇÍÇŒÅA0xffffffffÇ∆ÇµÇƒï‘Ç∑
-	if (len >= 0x100000000i64) {
-		return 0xffffffff;
-	}
-
-	// â∫à ÇÃÇ›
-	return (DWORD)len;
-#else
-	ASSERT(this);
-	ASSERT(handle >= 0);
-
-	return (DWORD)filelength(handle);
-#endif	// _MSC_VER
+	if (handle < 0) return 0;
+	struct stat st;
+	if (fstat(handle, &st) != 0) return 0;
+	if ((uint64_t)st.st_size >= 0x100000000ULL) return 0xffffffff;
+	return (DWORD)st.st_size;
 }
 
-//---------------------------------------------------------------------------
-//
-//	ÉtÉ@ÉCÉãà íuéÊìæ
-//
-//---------------------------------------------------------------------------
 DWORD FASTCALL Fileio::GetFilePos() const
 {
-	ASSERT(this);
-	ASSERT(handle >= 0);
-
-	// ÉtÉ@ÉCÉãà íuÇ32bitÇ≈éÊìæ
-	return _tell(handle);
+	if (handle < 0) return 0;
+	off_t pos = lseek(handle, 0, SEEK_CUR);
+	return (pos >= 0) ? (DWORD)pos : 0;
 }
 
-//---------------------------------------------------------------------------
-//
-//	ÉNÉçÅ[ÉY
-//
-//---------------------------------------------------------------------------
 void FASTCALL Fileio::Close()
 {
-	ASSERT(this);
-
 	if (handle != -1) {
-		_close(handle);
+		close(handle);
 		handle = -1;
 	}
 }
 
-#endif	// _WIN32

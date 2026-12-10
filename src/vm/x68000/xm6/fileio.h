@@ -2,64 +2,43 @@
 //
 //	X68000 EMULATOR "XM6"
 //
-//	Copyright (C) 2001-2005 ‚o‚hD(ytanaka@ipc-tokai.or.jp)
-//	[ ƒtƒ@ƒCƒ‹I/O ]
+//	Copyright (C) 2001-2005 ï¼°ï¼©ï¼(ytanaka@ipc-tokai.or.jp)
+//	[ ãƒ•ã‚¡ã‚¤ãƒ«I/O ]
 //
 //---------------------------------------------------------------------------
 
 #if !defined(fileio_h)
 #define fileio_h
 
-//===========================================================================
-//
-//	ƒtƒ@ƒCƒ‹I/O
-//
-//===========================================================================
 class Fileio
 {
 public:
 	enum OpenMode {
-		ReadOnly,						// “Ç‚İ‚İ‚Ì‚İ
-		WriteOnly,						// ‘‚«‚İ‚Ì‚İ
-		ReadWrite,						// “Ç‚İ‘‚«—¼•û
-		Append							// ƒAƒyƒ“ƒh
+		ReadOnly,
+		WriteOnly,
+		ReadWrite,
+		Append
 	};
 
 public:
 	Fileio();
-										// ƒRƒ“ƒXƒgƒ‰ƒNƒ^
 	virtual ~Fileio();
-										// ƒfƒXƒgƒ‰ƒNƒ^
 	BOOL FASTCALL Load(const Filepath& path, void *buffer, int size);
-										// ROM,RAMƒ[ƒh
 	BOOL FASTCALL Save(const Filepath& path, void *buffer, int size);
-										// RAMƒZ[ƒu
 
-#if defined(_WIN32)
 	BOOL FASTCALL Open(LPCTSTR fname, OpenMode mode);
-										// ƒI[ƒvƒ“
-#endif	// _WIN32
 	BOOL FASTCALL Open(const Filepath& path, OpenMode mode);
-										// ƒI[ƒvƒ“
 	BOOL FASTCALL Seek(long offset);
-										// ƒV[ƒN
 	BOOL FASTCALL Read(void *buffer, int size);
-										// “Ç‚İ‚İ
 	BOOL FASTCALL Write(const void *buffer, int size);
-										// ‘‚«‚İ
 	DWORD FASTCALL GetFileSize() const;
-										// ƒtƒ@ƒCƒ‹ƒTƒCƒYæ“¾
 	DWORD FASTCALL GetFilePos() const;
-										// ƒtƒ@ƒCƒ‹ˆÊ’uæ“¾
 	void FASTCALL Close();
-										// ƒNƒ[ƒY
 	BOOL FASTCALL IsValid() const		{ return (BOOL)(handle != -1); }
-										// —LŒøƒ`ƒFƒbƒN
 	int FASTCALL GetHandle() const		{ return handle; }
-										// ƒnƒ“ƒhƒ‹æ“¾
 
 private:
-	int handle;							// ƒtƒ@ƒCƒ‹ƒnƒ“ƒhƒ‹
+	int handle;
 };
 
 #endif	// fileio_h
