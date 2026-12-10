@@ -16,6 +16,25 @@
 #include "memory.h"
 #include "xm6_bridge.h"
 #include <vector>
+#include <cstdio>
+#include <cstdarg>
+#include <unistd.h>
+
+static char s_log_path[512] = {0};
+
+static void boot_log(const char* fmt, ...)
+{
+	if (!s_log_path[0]) return;
+	FILE* fp = fopen(s_log_path, "a");
+	if (!fp) return;
+	va_list ap;
+	va_start(ap, fmt);
+	vfprintf(fp, fmt, ap);
+	va_end(ap);
+	fprintf(fp, "\n");
+	fflush(fp);
+	fclose(fp);
+}
 
 struct XM6Instance {
 	VM* vm;
@@ -85,23 +104,55 @@ static void init_default_config(Config& cfg, int sound_rate)
 
 void* xm6_create(const char* rom_dir, int sound_rate)
 {
+	if (rom_dir && rom_dir[0]) {
+		snprintf(s_log_path, sizeof(s_log_path), "%s%sboot_log.txt",
+			rom_dir, (rom_dir[strlen(rom_dir) - 1] == '/') ? "" : "/");
+		FILE* fp = fopen(s_log_path, "w");
+		if (fp) {
+			fprintf(fp, "=== X68000 Boot Log ===\n");
+			fclose(fp);
+		}
+	}
+	boot_log("[1] xm6_create start: rom_dir=%s, sound_rate=%d", rom_dir ? rom_dir : "NULL", sound_rate);
+
 	XM6Instance* inst = new XM6Instance();
 	inst->valid = false;
+	inst->vm = nullptr;
+	inst->opm_engine = nullptr;
+	inst->render = nullptr;
+	inst->opmif = nullptr;
+	inst->adpcm = nullptr;
+	inst->fdd = nullptr;
+	inst->sasi = nullptr;
+	inst->scsi = nullptr;
+	inst->kbd = nullptr;
+	inst->mouse = nullptr;
+	inst->sram = nullptr;
+	inst->mem = nullptr;
 	inst->cur_w = 768;
 	inst->cur_h = 512;
 	inst->mix_buf.assign(1024 * 1024, 0);
+	boot_log("[2] XM6Instance allocated");
 
 	if (rom_dir && rom_dir[0]) {
 		Filepath::SetSystemDir(rom_dir);
 		Filepath::SetDefaultDir(rom_dir);
 	}
+	boot_log("[3] Filepath dirs set");
 
 	init_default_config(inst->cfg, sound_rate);
+	boot_log("[4] init_default_config done");
 
 	inst->vm = new VM();
+	boot_log("[5] new VM() done");
+
 	inst->vm->SetVersion(2, 5);
-	if (!inst->vm->Init()) {
-		return inst; // ROM未配置時は valid=false のまま安全に待機
+	BOOL init_ok = inst->vm->Init();
+	boot_log("[6] vm->Init() returned %d", (int)init_ok);
+
+	if (!init_ok) {
+		boot_log("[6a] vm->Init() failed (missing ROM?), waiting safely");
+		return inst;
 	}
 
 	inst->render = (Render*)inst->vm->SearchDevice(MAKEID('R', 'E', 'N', 'D'));
@@ -114,10 +165,14 @@ void* xm6_create(const char* rom_dir, int sound_rate)
 	inst->mouse  = (Mouse*)inst->vm->SearchDevice(MAKEID('M', 'O', 'U', 'S'));
 	inst->sram   = (SRAM*)inst->vm->SearchDevice(MAKEID('S', 'R', 'A', 'M'));
 	inst->mem    = (Memory*)inst->vm->SearchDevice(MAKEID('M', 'E', 'M', ' '));
+	boot_log("[7] SearchDevice done: render=%p opmif=%p adpcm=%p mem=%p",
+		inst->render, inst->opmif, inst->adpcm, inst->mem);
 
 	inst->opm_engine = new FM::OPM();
 	DWORD rate = (sound_rate > 0) ? (DWORD)sound_rate : 44100;
 	inst->opm_engine->Init(4000000, rate, false);
+	boot_log("[8] FM::OPM Init done");
+
 	if (inst->opmif) {
 		inst->opmif->SetEngine(inst->opm_engine);
 		inst->opmif->InitBuf(rate);
@@ -131,9 +186,14 @@ void* xm6_create(const char* rom_dir, int sound_rate)
 		inst->render->SetMixBuf(inst->mix_buf.data(), 1024, 1024);
 		inst->render->EnableAct(TRUE);
 	}
+	boot_log("[9] Audio/Render buffers attached");
 
 	inst->vm->ApplyCfg(&inst->cfg);
+	boot_log("[10] vm->ApplyCfg done");
+
 	inst->vm->Reset();
+	boot_log("[11] vm->Reset done -> valid=true!");
+
 	inst->valid = true;
 	return inst;
 }
@@ -166,8 +226,13 @@ void xm6_run_frame(void* handle, int sound_rate, int16_t* sound_buf, int max_sam
 	XM6Instance* inst = (XM6Instance*)handle;
 	if (!inst || !inst->valid) return;
 
+	static bool s_logged_first_frame = false;
+	static bool s_logged_first_render = false;
+
 	// 1フレーム = 約18,031us (36,062 half-us @ 55.46Hz)
+	if (!s_logged_first_frame) { boot_log("[12] xm6_run_frame: before Exec"); }
 	inst->vm->Exec(36062);
+	if (!s_logged_first_frame) { boot_log("[13] xm6_run_frame: after Exec"); s_logged_first_frame = true; }
 
 	DWORD rate = (sound_rate > 0) ? (DWORD)sound_rate : 44100;
 	int req = (int)(rate / 55);
@@ -212,7 +277,14 @@ void xm6_render_screen(void* handle, uint32_t* out_argb, int* out_w, int* out_h)
 			memcpy(out_argb + y * w, src + y * 1024, w * sizeof(DWORD));
 		}
 	}
+
+	static bool s_logged_first_frame = false;
+	static bool s_logged_first_render = false;
+
+	if (!s_logged_first_render) { boot_log("[14] xm6_render_screen: start"); }
 	inst->render->Complete();
+	if (!s_logged_first_render) { boot_log("[15] xm6_render_screen: done"); s_logged_first_render = true; }
+
 }
 
 void xm6_open_fdd(void* handle, int drv, const char* path, int bank)
