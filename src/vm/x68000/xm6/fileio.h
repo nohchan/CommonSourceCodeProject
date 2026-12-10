@@ -10,6 +10,8 @@
 #if !defined(fileio_h)
 #define fileio_h
 
+#include "xm6.h"
+
 class Fileio
 {
 public:
