@@ -1261,6 +1261,17 @@ android {
                 }
             }
         }
+        x68000 {
+            dimension "machine"
+            applicationIdSuffix ".x68000"
+            versionNameSuffix "-x68000"
+            applicationId 'jp.matrix.shikarunochi.emulator'
+            externalNativeBuild {
+                cmake {
+                    arguments "-D_X68000=1"
+                }
+            }
+        }
     }
     externalNativeBuild {
         cmake {
