@@ -1607,16 +1607,22 @@ void android_main(struct android_app *state) {
     // 権限付与待機ループ処理後のクリーンアップ
 //    globalAppState = nullptr;
 
+    FILE* bfp = fopen("/storage/emulated/0/Download/emulator/x68000ROM/main_log.txt", "w");
+    if (bfp) { fprintf(bfp, "M1: before new EMU\n"); fflush(bfp); }
+
     emu = new EMU(state);
     engine.emu_initialized = true;
+    if (bfp) { fprintf(bfp, "M2: after new EMU\n"); fflush(bfp); }
 
     glIcons.reserve(32);
     setFileSelectIcon(&engine);
+    if (bfp) { fprintf(bfp, "M3: after setFileSelectIcon\n"); fflush(bfp); }
 #if defined(_USE_OPENGL_ES20) || defined(_USE_OPENGL_ES30)
     initializeGlIcons(&engine);
     initializeGlProgress(&engine);
     initializeGlWallPaper(&engine);
 #endif
+    if (bfp) { fprintf(bfp, "M4: after GL init\n"); fflush(bfp); fclose(bfp); }
 
 #ifdef USE_JOYSTICK
     callGetJoyPadInformation(state); // ジョイパッド情報取得用デバッグメソッド
