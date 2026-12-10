@@ -638,6 +638,11 @@
 #include "x1/x1.h"
 #endif
 
+// SHARP X68000
+#ifdef _X68000
+#include "x68000/x68000.h"
+#endif
+
 // Yuasa Kyouiku System YALKY
 #ifdef _YALKY
 #include "yalky/yalky.h"
