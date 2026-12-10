@@ -56,6 +56,8 @@ typedef int BOOL;
 #define _tcsicmp    strcasecmp
 #define _tcsncmp    strncmp
 #define _tcsnicmp   strncasecmp
+#define strnicmp    strncasecmp
+#define stricmp     strcasecmp
 #define _stprintf   sprintf
 #define _sntprintf  snprintf
 #define _vsntprintf vsnprintf
