@@ -4,6 +4,11 @@
 #include "core_asm.h"
 #include "m68k_internal.h"
 
+extern "C" {
+DWORD s68000iocycle = 0;
+}
+
+
 int32_t  g_m68k_io_cycle_counter = -1;
 uint32_t g_m68k_cycles_needed = 0;
 uint32_t g_m68k_cycles_leftover = 0;

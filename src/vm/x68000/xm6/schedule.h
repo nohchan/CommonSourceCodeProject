@@ -2,8 +2,8 @@
 //
 //	X68000 EMULATOR "XM6"
 //
-//	Copyright (C) 2001-2006 ÇoÇhÅD(ytanaka@ipc-tokai.or.jp)
-//	[ ÉXÉPÉWÉÖÅ[Éâ ]
+//	Copyright (C) 2001-2006 Ôº∞Ôº©Ôºé(ytanaka@ipc-tokai.or.jp)
+//	[ „Çπ„Ç±„Ç∏„É•„Éº„É© ]
 //
 //---------------------------------------------------------------------------
 
@@ -15,10 +15,10 @@
 
 //---------------------------------------------------------------------------
 //
-//	çÇë¨ÉEÉFÉCÉg(StarscreamêÍóp)
+//	È´òÈÄü„Ç¶„Çß„Ç§„Éà(StarscreamÂ∞ÇÁî®)
 //
 //---------------------------------------------------------------------------
-#define SCHEDULER_FASTWAIT
+// #define SCHEDULER_FASTWAIT   <-- „Åì„Åì„Çí„Ç≥„É°„É≥„Éà„Ç¢„Ç¶„ÉàÔºÅ
 #if defined(SCHEDULER_FASTWAIT)
 extern "C" {
 extern DWORD s68000iocycle;
@@ -28,165 +28,165 @@ extern DWORD s68000iocycle;
 
 //===========================================================================
 //
-//	ÉXÉPÉWÉÖÅ[Éâ
+//	„Çπ„Ç±„Ç∏„É•„Éº„É©
 //
 //===========================================================================
 class Scheduler : public Device
 {
 public:
-	// ÉuÉåÅ[ÉNÉ|ÉCÉìÉgíËã`
+	// „Éñ„É¨„Éº„ÇØ„Éù„Ç§„É≥„ÉàÂÆöÁæ©
 	typedef struct{
-		BOOL use;						// égópÉtÉâÉO
-		DWORD addr;						// ÉAÉhÉåÉX
-		BOOL enable;					// óLå¯ÉtÉâÉO
-		DWORD time;						// í‚é~éûÇÃéûä‘
-		DWORD count;					// í‚é~âÒêî
+		BOOL use;						// ‰ΩøÁî®„Éï„É©„Ç∞
+		DWORD addr;						// „Ç¢„Éâ„É¨„Çπ
+		BOOL enable;					// ÊúâÂäπ„Éï„É©„Ç∞
+		DWORD time;						// ÂÅúÊ≠¢ÊôÇ„ÅÆÊôÇÈñì
+		DWORD count;					// ÂÅúÊ≠¢ÂõûÊï∞
 	} breakpoint_t;
 
-	// ÉXÉPÉWÉÖÅ[ÉâíËã`
+	// „Çπ„Ç±„Ç∏„É•„Éº„É©ÂÆöÁæ©
 	typedef struct {
-		// éûä‘
-		DWORD total;					// ÉgÅ[É^Éãé¿çséûä‘
-		DWORD one;						// 1âÒÇÃé¿çséûä‘
-		DWORD sound;					// ÉTÉEÉìÉhçXêVéûä‘
+		// ÊôÇÈñì
+		DWORD total;					// „Éà„Éº„Çø„É´ÂÆüË°åÊôÇÈñì
+		DWORD one;						// 1Âõû„ÅÆÂÆüË°åÊôÇÈñì
+		DWORD sound;					// „Çµ„Ç¶„É≥„ÉâÊõ¥Êñ∞ÊôÇÈñì
 
 		// CPU
-		int clock;						// CPUÉNÉçÉbÉN(0Å`5)
-		DWORD speed;					// CPUë¨ìx(clockÇ…ÇÊÇËåàÇ‹ÇÈ)
-		int cycle;						// CPUÉTÉCÉNÉãêî
-		DWORD time;						// CPUÉTÉCÉNÉãí≤êÆópéûä‘
+		int clock;						// CPU„ÇØ„É≠„ÉÉ„ÇØ(0ÔΩû5)
+		DWORD speed;					// CPUÈÄüÂ∫¶(clock„Å´„Çà„ÇäÊ±∫„Åæ„Çã)
+		int cycle;						// CPU„Çµ„Ç§„ÇØ„É´Êï∞
+		DWORD time;						// CPU„Çµ„Ç§„ÇØ„É´Ë™øÊï¥Áî®ÊôÇÈñì
 
-		// ÉuÉåÅ[ÉNÉ|ÉCÉìÉg
-		BOOL brk;						// ÉuÉåÅ[ÉNÇµÇΩ
-		BOOL check;						// óLå¯Ç»ÉuÉåÅ[ÉNÉ|ÉCÉìÉgÇ†ÇË
+		// „Éñ„É¨„Éº„ÇØ„Éù„Ç§„É≥„Éà
+		BOOL brk;						// „Éñ„É¨„Éº„ÇØ„Åó„Åü
+		BOOL check;						// ÊúâÂäπ„Å™„Éñ„É¨„Éº„ÇØ„Éù„Ç§„É≥„Éà„ÅÇ„Çä
 
-		// ÉCÉxÉìÉg
-		Event *first;					// ç≈èâÇÃÉCÉxÉìÉg
-		BOOL exec;						// ÉCÉxÉìÉgé¿çsíÜ
+		// „Ç§„Éô„É≥„Éà
+		Event *first;					// ÊúÄÂàù„ÅÆ„Ç§„Éô„É≥„Éà
+		BOOL exec;						// „Ç§„Éô„É≥„ÉàÂÆüË°å‰∏≠
 	} scheduler_t;
 
-	// å¬êîíËã`
+	// ÂÄãÊï∞ÂÆöÁæ©
 	enum {
-		BreakMax = 8					// ÉuÉåÅ[ÉNÉ|ÉCÉìÉgëçêî
+		BreakMax = 8					// „Éñ„É¨„Éº„ÇØ„Éù„Ç§„É≥„ÉàÁ∑èÊï∞
 	};
 
 public:
-	// äÓñ{ÉtÉ@ÉìÉNÉVÉáÉì
+	// Âü∫Êú¨„Éï„Ç°„É≥„ÇØ„Ç∑„Éß„É≥
 	Scheduler(VM *p);
-										// ÉRÉìÉXÉgÉâÉNÉ^
+										// „Ç≥„É≥„Çπ„Éà„É©„ÇØ„Çø
 	BOOL FASTCALL Init();
-										// èâä˙âª
+										// ÂàùÊúüÂåñ
 	void FASTCALL Cleanup();
-										// ÉNÉäÅ[ÉìÉAÉbÉv
+										// „ÇØ„É™„Éº„É≥„Ç¢„ÉÉ„Éó
 	void FASTCALL Reset();
-										// ÉäÉZÉbÉg
+										// „É™„Çª„ÉÉ„Éà
 	BOOL FASTCALL Save(Fileio *fio, int ver);
-										// ÉZÅ[Éu
+										// „Çª„Éº„Éñ
 	BOOL FASTCALL Load(Fileio *fio, int ver);
-										// ÉçÅ[Éh
+										// „É≠„Éº„Éâ
 	void FASTCALL ApplyCfg(const Config *config);
-										// ê›íËìKóp
+										// Ë®≠ÂÆöÈÅ©Áî®
 #if defined(_DEBUG)
 	void FASTCALL AssertDiag() const;
-										// êfíf
+										// Ë®∫Êñ≠
 #endif	// _DEBUG
 
-	// äOïîAPI
+	// Â§ñÈÉ®API
 	void FASTCALL GetScheduler(scheduler_t *buffer) const;
-										// ì‡ïîÉfÅ[É^éÊìæ
+										// ÂÜÖÈÉ®„Éá„Éº„ÇøÂèñÂæó
 	DWORD FASTCALL Exec(DWORD hus);
-										// é¿çs
+										// ÂÆüË°å
 	DWORD FASTCALL Trace(DWORD hus);
-										// ÉgÉåÅ[ÉX
+										// „Éà„É¨„Éº„Çπ
 	void FASTCALL Break()				{ sch.brk = TRUE; }
-										// é¿çsíÜé~
+										// ÂÆüË°å‰∏≠Ê≠¢
 #ifdef SCHEDULER_FASTWAIT
 	void FASTCALL Wait(DWORD cycle)		{ sch.cycle += cycle; if (::s68000iocycle != (DWORD)-1) ::s68000iocycle -= cycle; }
-										// CPUÉEÉFÉCÉg(Ç∑Ç◊ÇƒÉCÉìÉâÉCÉì)
+										// CPU„Ç¶„Çß„Ç§„Éà(„Åô„Åπ„Å¶„Ç§„É≥„É©„Ç§„É≥)
 #else
 	void FASTCALL Wait(DWORD cycle)		{ ::s68000wait(cycle); sch.cycle += cycle; }
-										// CPUÉEÉFÉCÉg
+										// CPU„Ç¶„Çß„Ç§„Éà
 #endif	// SCHEDULER_FASTWAIT
 
-	// ì¡éÍëÄçÏ(DMACå¸ÇØ)
+	// ÁâπÊÆäÊìç‰Ωú(DMACÂêë„Åë)
 	int FASTCALL GetCPUCycle() const	{ return sch.cycle; }
-										// ÉEÉFÉCÉgêîéÊìæ
+										// „Ç¶„Çß„Ç§„ÉàÊï∞ÂèñÂæó
 	void FASTCALL SetCPUCycle(int cycle) { sch.cycle = cycle; }
-										// ÉEÉFÉCÉgêîê›íË
+										// „Ç¶„Çß„Ç§„ÉàÊï∞Ë®≠ÂÆö
 
-	// éûä‘èÓïÒ
+	// ÊôÇÈñìÊÉÖÂ†±
 	DWORD FASTCALL GetTotalTime() const	{ return (GetPassedTime() + sch.total); }
-										// ÉgÅ[É^Éãé¿çséûä‘ÇéÊìæ
+										// „Éà„Éº„Çø„É´ÂÆüË°åÊôÇÈñì„ÇíÂèñÂæó
 	DWORD FASTCALL GetOneTime() const	{ return sch.one; }
-										// î˜è≠é¿çséûä‘ÇéÊìæ
+										// ÂæÆÂ∞ëÂÆüË°åÊôÇÈñì„ÇíÂèñÂæó
 	DWORD FASTCALL GetPassedTime() const;
-										// åoâﬂéûä‘ÇéÊìæ
+										// ÁµåÈÅéÊôÇÈñì„ÇíÂèñÂæó
 	DWORD FASTCALL GetCPUSpeed() const	{ return sch.speed; }
-										// CPUë¨ìxéÊìæ
+										// CPUÈÄüÂ∫¶ÂèñÂæó
 	void FASTCALL SetCPUSpeed(DWORD speed);
-										// CPUë¨ìxê›íË
+										// CPUÈÄüÂ∫¶Ë®≠ÂÆö
 	DWORD FASTCALL GetSoundTime() const	{ return sch.sound; }
-										// ÉTÉEÉìÉhéûä‘ÇéÊìæ
+										// „Çµ„Ç¶„É≥„ÉâÊôÇÈñì„ÇíÂèñÂæó
 	void FASTCALL SetSoundTime(DWORD hus) { sch.sound = hus; }
-										// ÉTÉEÉìÉhéûä‘Çê›íË
+										// „Çµ„Ç¶„É≥„ÉâÊôÇÈñì„ÇíË®≠ÂÆö
 
-	// ÉuÉåÅ[ÉNÉ|ÉCÉìÉg
+	// „Éñ„É¨„Éº„ÇØ„Éù„Ç§„É≥„Éà
 	void FASTCALL SetBreak(DWORD addr, BOOL enable = TRUE);
-										// ÉuÉåÅ[ÉNÉ|ÉCÉìÉgê›íË
+										// „Éñ„É¨„Éº„ÇØ„Éù„Ç§„É≥„ÉàË®≠ÂÆö
 	void FASTCALL DelBreak(DWORD addr);
-										// ÉuÉåÅ[ÉNÉ|ÉCÉìÉgçÌèú
+										// „Éñ„É¨„Éº„ÇØ„Éù„Ç§„É≥„ÉàÂâäÈô§
 	void FASTCALL GetBreak(int index, breakpoint_t *buf) const;
-										// ÉuÉåÅ[ÉNÉ|ÉCÉìÉgéÊìæ
+										// „Éñ„É¨„Éº„ÇØ„Éù„Ç§„É≥„ÉàÂèñÂæó
 	void FASTCALL EnableBreak(int index, BOOL enable = TRUE);
-										// ÉuÉåÅ[ÉNÉ|ÉCÉìÉgóLå¯ÅEñ≥å¯
+										// „Éñ„É¨„Éº„ÇØ„Éù„Ç§„É≥„ÉàÊúâÂäπ„ÉªÁÑ°Âäπ
 	void FASTCALL ClearBreak(int index);
-										// ÉuÉåÅ[ÉNâÒêîÉNÉäÉA
+										// „Éñ„É¨„Éº„ÇØÂõûÊï∞„ÇØ„É™„Ç¢
 	void FASTCALL AddrBreak(int index, DWORD addr);
-										// ÉuÉåÅ[ÉNÉAÉhÉåÉXïœçX
+										// „Éñ„É¨„Éº„ÇØ„Ç¢„Éâ„É¨„ÇπÂ§âÊõ¥
 	int FASTCALL IsBreak(DWORD addr, BOOL any = FALSE) const;
-										// ÉuÉåÅ[ÉNÉAÉhÉåÉXÉ`ÉFÉbÉN
+										// „Éñ„É¨„Éº„ÇØ„Ç¢„Éâ„É¨„Çπ„ÉÅ„Çß„ÉÉ„ÇØ
 
-	// ÉCÉxÉìÉg
+	// „Ç§„Éô„É≥„Éà
 	void FASTCALL AddEvent(Event *event);
-										// ÉCÉxÉìÉgí«â¡
+										// „Ç§„Éô„É≥„ÉàËøΩÂä†
 	void FASTCALL DelEvent(Event *event);
-										// ÉCÉxÉìÉgçÌèú
+										// „Ç§„Éô„É≥„ÉàÂâäÈô§
 	BOOL FASTCALL HasEvent(Event *event) const;
-										// ÉCÉxÉìÉgèäóLÉ`ÉFÉbÉN
+										// „Ç§„Éô„É≥„ÉàÊâÄÊúâ„ÉÅ„Çß„ÉÉ„ÇØ
 	Event* FASTCALL GetFirstEvent()	const { return sch.first; }
-										// ç≈èâÇÃÉCÉxÉìÉgÇéÊìæ
+										// ÊúÄÂàù„ÅÆ„Ç§„Éô„É≥„Éà„ÇíÂèñÂæó
 	int FASTCALL GetEventNum() const;
-										// ÉCÉxÉìÉgÇÃå¬êîÇéÊìæ
+										// „Ç§„Éô„É≥„Éà„ÅÆÂÄãÊï∞„ÇíÂèñÂæó
 
-	// äOïîëÄçÏÉtÉâÉO
+	// Â§ñÈÉ®Êìç‰Ωú„Éï„É©„Ç∞
 	BOOL dma_active;
-										// DMACÉIÅ[ÉgÉäÉNÉGÉXÉgóLå¯
+										// DMAC„Ç™„Éº„Éà„É™„ÇØ„Ç®„Çπ„ÉàÊúâÂäπ
 
 private:
 	DWORD FASTCALL GetMinRemain(DWORD hus);
-										// ç≈íZÇÃÉCÉxÉìÉgÇìæÇÈ
+										// ÊúÄÁü≠„ÅÆ„Ç§„Éô„É≥„Éà„ÇíÂæó„Çã
 	void FASTCALL ExecEvent(DWORD hus);
-										// ÉCÉxÉìÉgé¿çs
+										// „Ç§„Éô„É≥„ÉàÂÆüË°å
 	void FASTCALL OnBreak(DWORD addr);
-										// ÉuÉåÅ[ÉNÉ|ÉCÉìÉgìKóp
+										// „Éñ„É¨„Éº„ÇØ„Éù„Ç§„É≥„ÉàÈÅ©Áî®
 
-	// ì‡ïîÉfÅ[É^
+	// ÂÜÖÈÉ®„Éá„Éº„Çø
 	breakpoint_t breakp[BreakMax];
-										// ÉuÉåÅ[ÉNÉ|ÉCÉìÉg
+										// „Éñ„É¨„Éº„ÇØ„Éù„Ç§„É≥„Éà
 	scheduler_t sch;
-										// ÉXÉPÉWÉÖÅ[Éâ
+										// „Çπ„Ç±„Ç∏„É•„Éº„É©
 
-	// ÉfÉoÉCÉX
+	// „Éá„Éê„Ç§„Çπ
 	CPU *cpu;
 										// CPU
 	DMAC *dmac;
 										// DMAC
 
-	// ÉeÅ[ÉuÉã
+	// „ÉÜ„Éº„Éñ„É´
 	static const DWORD ClockTable[];
-										// ÉNÉçÉbÉNÉeÅ[ÉuÉã
+										// „ÇØ„É≠„ÉÉ„ÇØ„ÉÜ„Éº„Éñ„É´
 	static int CycleTable[0x1000];
-										// éûä‘(hus)Å®ÉTÉCÉNÉãêî
+										// ÊôÇÈñì(hus)‚Üí„Çµ„Ç§„ÇØ„É´Êï∞
 };
 
 #endif	// scheduler_h
