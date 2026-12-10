@@ -4,7 +4,6 @@
 #define DEVICE_NAME		"X68000"
 #define CONFIG_NAME		"x68000"
 
-// device informations for virtual machine
 #define FRAMES_PER_SEC		55.46
 #define LINES_PER_FRAME		568
 #define CPU_CLOCKS		10000000
@@ -13,7 +12,6 @@
 #define WINDOW_HEIGHT_ASPECT	576
 #define MAX_DRIVE		2
 
-// device informations for win32 / android
 #define USE_FLOPPY_DISK		2
 #define USE_HARD_DISK		2
 #define USE_COMPACT_DISC	1
@@ -35,15 +33,17 @@ class EMU;
 class VM : public VM_TEMPLATE
 {
 protected:
+	void* xm6;
 	int sound_rate;
 	int sound_samples;
 	int s_sound_ptr;
+	int cur_w;
+	int cur_h;
 
 public:
 	VM(EMU* parent_emu);
 	~VM();
 
-	// drive virtual machine
 	void reset();
 	void run();
 	double get_frame_rate();
@@ -51,19 +51,14 @@ public:
 	void key_down(int code, bool repeat) override;
 	void key_up(int code) override;
 
-	// debugger
 	DEVICE* get_cpu(int index) { return nullptr; }
-
-	// draw screen
 	void draw_screen();
 
-	// sound generation
 	void initialize_sound(int rate, int samples);
 	uint16_t* create_sound(int* extra_frames);
 	int get_sound_buffer_ptr();
 	void set_sound_device_volume(int ch, int decibel_l, int decibel_r);
 
-	// user interface - floppy disk
 	void open_floppy_disk(int drv, const _TCHAR* file_path, int bank);
 	void close_floppy_disk(int drv);
 	bool is_floppy_disk_inserted(int drv);
@@ -71,13 +66,11 @@ public:
 	bool is_floppy_disk_protected(int drv);
 	uint32_t is_floppy_disk_accessed();
 
-	// user interface - hard disk
 	void open_hard_disk(int drv, const _TCHAR* file_path);
 	void close_hard_disk(int drv);
 	bool is_hard_disk_inserted(int drv);
 	uint32_t is_hard_disk_accessed();
 
-	// user interface - compact disc
 	void open_compact_disc(int drv, const _TCHAR* file_path);
 	void close_compact_disc(int drv);
 	bool is_compact_disc_inserted(int drv);
@@ -87,7 +80,6 @@ public:
 	void update_config();
 	bool process_state(FILEIO* state_fio, bool loading);
 
-	// devices
 	DEVICE* get_device(int id) { return nullptr; }
 };
 
