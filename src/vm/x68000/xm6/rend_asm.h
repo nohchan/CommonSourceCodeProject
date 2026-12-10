@@ -2,8 +2,8 @@
 //
 //	X68000 EMULATOR "XM6"
 //
-//	Copyright (C) 2001-2004 ‚o‚hD(ytanaka@ipc-tokai.or.jp)
-//	[ ƒŒƒ“ƒ_ƒ‰ ƒAƒZƒ“ƒuƒ‰ƒTƒu ]
+//	Copyright (C) 2001-2004 ï¼°ï¼©ï¼Ž(ytanaka@ipc-tokai.or.jp)
+//	[ ãƒ¬ãƒ³ãƒ€ãƒ© ã‚¢ã‚»ãƒ³ãƒ–ãƒ©ã‚µãƒ– ]
 //
 //---------------------------------------------------------------------------
 
@@ -12,110 +12,112 @@
 
 #if defined(__cplusplus)
 extern "C" {
-#endif	//__cplusplus
+#endif
+
+BOOL IsCMOV(void);
 
 //---------------------------------------------------------------------------
 //
-//	ƒvƒƒgƒ^ƒCƒvéŒ¾
+//	ãƒ—ãƒ­ãƒˆã‚¿ã‚¤ãƒ—å®£è¨€
 //
 //---------------------------------------------------------------------------
 void RendTextMem(const BYTE *tvrm, BOOL *flag, BYTE *buf);
-										// ƒeƒLƒXƒgƒŒƒ“ƒ_ƒŠƒ“ƒO(…•½‚’¼•ÏŠ·)
+										// ãƒ†ã‚­ã‚¹ãƒˆãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(æ°´å¹³åž‚ç›´å¤‰æ›)
 void RendTextPal(const BYTE *buf, DWORD *out, BOOL *flag, const DWORD *pal);
-										// ƒeƒLƒXƒgƒŒƒ“ƒ_ƒŠƒ“ƒO(ƒpƒŒƒbƒg)
+										// ãƒ†ã‚­ã‚¹ãƒˆãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(ãƒ‘ãƒ¬ãƒƒãƒˆ)
 void RendTextAll(const BYTE *buf, DWORD *out, const DWORD *pal);
-										// ƒeƒLƒXƒgƒŒƒ“ƒ_ƒŠƒ“ƒO(ƒpƒŒƒbƒg‘S‚Ä)
+										// ãƒ†ã‚­ã‚¹ãƒˆãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(ãƒ‘ãƒ¬ãƒƒãƒˆå…¨ã¦)
 void RendTextCopy(const BYTE *src, const BYTE *dst, DWORD plane, BOOL *textmem, BOOL *textflag);
-										// ƒeƒLƒXƒgƒ‰ƒXƒ^ƒRƒs[
+										// ãƒ†ã‚­ã‚¹ãƒˆãƒ©ã‚¹ã‚¿ã‚³ãƒ”ãƒ¼
 
 int Rend1024A(const BYTE *gvrm, DWORD *buf, const DWORD *pal);
-										// ƒOƒ‰ƒtƒBƒbƒN1024ƒŒƒ“ƒ_ƒŠƒ“ƒO(ƒy[ƒW0,1-All)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯1024ãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(ãƒšãƒ¼ã‚¸0,1-All)
 int Rend1024B(const BYTE *gvrm, DWORD *buf, const DWORD *pal);
-										// ƒOƒ‰ƒtƒBƒbƒN1024ƒŒƒ“ƒ_ƒŠƒ“ƒO(ƒy[ƒW2,3-All)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯1024ãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(ãƒšãƒ¼ã‚¸2,3-All)
 void Rend1024C(const BYTE *gvrm, DWORD *buf, BOOL *flag, const DWORD *pal);
-										// ƒOƒ‰ƒtƒBƒbƒN1024ƒŒƒ“ƒ_ƒŠƒ“ƒO(ƒy[ƒW0)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯1024ãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(ãƒšãƒ¼ã‚¸0)
 void Rend1024D(const BYTE *gvrm, DWORD *buf, BOOL *flag, const DWORD *pal);
-										// ƒOƒ‰ƒtƒBƒbƒN1024ƒŒƒ“ƒ_ƒŠƒ“ƒO(ƒy[ƒW1)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯1024ãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(ãƒšãƒ¼ã‚¸1)
 void Rend1024E(const BYTE *gvrm, DWORD *buf, BOOL *flag, const DWORD *pal);
-										// ƒOƒ‰ƒtƒBƒbƒN1024ƒŒƒ“ƒ_ƒŠƒ“ƒO(ƒy[ƒW2)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯1024ãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(ãƒšãƒ¼ã‚¸2)
 void Rend1024F(const BYTE *gvrm, DWORD *buf, BOOL *flag, const DWORD *pal);
-										// ƒOƒ‰ƒtƒBƒbƒN1024ƒŒƒ“ƒ_ƒŠƒ“ƒO(ƒy[ƒW3)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯1024ãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(ãƒšãƒ¼ã‚¸3)
 int Rend16A(const BYTE *gvrm, DWORD *buf, const DWORD *pal);
-										// ƒOƒ‰ƒtƒBƒbƒN16ƒŒƒ“ƒ_ƒŠƒ“ƒO(ƒy[ƒW0-All)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯16ãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(ãƒšãƒ¼ã‚¸0-All)
 int Rend16B(const BYTE *gvrm, DWORD *buf, BOOL *flag, const DWORD *pal);
-										// ƒOƒ‰ƒtƒBƒbƒN16ƒŒƒ“ƒ_ƒŠƒ“ƒO(ƒy[ƒW0)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯16ãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(ãƒšãƒ¼ã‚¸0)
 int Rend16C(const BYTE *gvrm, DWORD *buf, const DWORD *pal);
-										// ƒOƒ‰ƒtƒBƒbƒN16ƒŒƒ“ƒ_ƒŠƒ“ƒO(ƒy[ƒW1-All)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯16ãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(ãƒšãƒ¼ã‚¸1-All)
 int Rend16D(const BYTE *gvrm, DWORD *buf, BOOL *flag, const DWORD *pal);
-										// ƒOƒ‰ƒtƒBƒbƒN16ƒŒƒ“ƒ_ƒŠƒ“ƒO(ƒy[ƒW1)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯16ãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(ãƒšãƒ¼ã‚¸1)
 int Rend16E(const BYTE *gvrm, DWORD *buf, const DWORD *pal);
-										// ƒOƒ‰ƒtƒBƒbƒN16ƒŒƒ“ƒ_ƒŠƒ“ƒO(ƒy[ƒW2-All)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯16ãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(ãƒšãƒ¼ã‚¸2-All)
 int Rend16F(const BYTE *gvrm, DWORD *buf, BOOL *flag, const DWORD *pal);
-										// ƒOƒ‰ƒtƒBƒbƒN16ƒŒƒ“ƒ_ƒŠƒ“ƒO(ƒy[ƒW2)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯16ãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(ãƒšãƒ¼ã‚¸2)
 int Rend16G(const BYTE *gvrm, DWORD *buf, const DWORD *pal);
-										// ƒOƒ‰ƒtƒBƒbƒN16ƒŒƒ“ƒ_ƒŠƒ“ƒO(ƒy[ƒW3-All)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯16ãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(ãƒšãƒ¼ã‚¸3-All)
 int Rend16H(const BYTE *gvrm, DWORD *buf, BOOL *flag, const DWORD *pal);
-										// ƒOƒ‰ƒtƒBƒbƒN16ƒŒƒ“ƒ_ƒŠƒ“ƒO(ƒy[ƒW3)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯16ãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(ãƒšãƒ¼ã‚¸3)
 void Rend256A(const BYTE *gvrm, DWORD *buf, BOOL *flag, const DWORD *pal);
-										// ƒOƒ‰ƒtƒBƒbƒN256ƒŒƒ“ƒ_ƒŠƒ“ƒO(ƒy[ƒW0)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯256ãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(ãƒšãƒ¼ã‚¸0)
 void Rend256B(const BYTE *gvrm, DWORD *buf, BOOL *flag, const DWORD *pal);
-										// ƒOƒ‰ƒtƒBƒbƒN256ƒŒƒ“ƒ_ƒŠƒ“ƒO(ƒy[ƒW1)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯256ãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(ãƒšãƒ¼ã‚¸1)
 int Rend256C(const BYTE *gvrm, DWORD *buf, const DWORD *pal);
-										// ƒOƒ‰ƒtƒBƒbƒN256ƒŒƒ“ƒ_ƒŠƒ“ƒO(ƒy[ƒW0-All)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯256ãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(ãƒšãƒ¼ã‚¸0-All)
 int Rend256D(const BYTE *gvrm, DWORD *buf, const DWORD *pal);
-										// ƒOƒ‰ƒtƒBƒbƒN256ƒŒƒ“ƒ_ƒŠƒ“ƒO(ƒy[ƒW1-All)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯256ãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(ãƒšãƒ¼ã‚¸1-All)
 void Rend64KA(const BYTE *gvrm, DWORD *buf, BOOL *flag, BYTE *plt, DWORD *pal);
-										// ƒOƒ‰ƒtƒBƒbƒN64KƒŒƒ“ƒ_ƒŠƒ“ƒO
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯64Kãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°
 int Rend64KB(const BYTE *gvrm, DWORD *buf, BYTE *plt, DWORD *pal);
-										// ƒOƒ‰ƒtƒBƒbƒN64KƒŒƒ“ƒ_ƒŠƒ“ƒO(All)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯64Kãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(All)
 
 void RendClrSprite(DWORD *buf, DWORD color, int len);
-										// ƒXƒvƒ‰ƒCƒgƒoƒbƒtƒ@ƒNƒŠƒA
+										// ã‚¹ãƒ—ãƒ©ã‚¤ãƒˆãƒãƒƒãƒ•ã‚¡ã‚¯ãƒªã‚¢
 void RendSprite(const DWORD *line, DWORD *buf, DWORD x, DWORD flag);
-										// ƒXƒvƒ‰ƒCƒgƒŒƒ“ƒ_ƒŠƒ“ƒO(’P‘Ì)
+										// ã‚¹ãƒ—ãƒ©ã‚¤ãƒˆãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(å˜ä½“)
 void RendSpriteC(const DWORD *line, DWORD *buf, DWORD x, DWORD flag);
-										// ƒXƒvƒ‰ƒCƒgƒŒƒ“ƒ_ƒŠƒ“ƒO(’P‘ÌACMOV)
+										// ã‚¹ãƒ—ãƒ©ã‚¤ãƒˆãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(å˜ä½“ã€CMOV)
 void RendPCGNew(DWORD index, const BYTE *mem, DWORD *buf, DWORD *pal);
-										// PCGƒŒƒ“ƒ_ƒŠƒ“ƒO(NewVer)
+										// PCGãƒ¬ãƒ³ãƒ€ãƒªãƒ³ã‚°(NewVer)
 void RendBG8(DWORD **ptr, DWORD *buf, int x, int len, BOOL *ready, const BYTE *mem,
-			DWORD *pcgbuf, DWORD *pal);	// BG(8x8AŠ„‚èØ‚ê‚é)
+			DWORD *pcgbuf, DWORD *pal);	// BG(8x8ã€å‰²ã‚Šåˆ‡ã‚Œã‚‹)
 void RendBG8C(DWORD **ptr, DWORD *buf, int x, int len, BOOL *ready, const BYTE *mem,
-			DWORD *pcgbuf, DWORD *pal);	// BG(8x8AŠ„‚èØ‚ê‚éACMOV)
+			DWORD *pcgbuf, DWORD *pal);	// BG(8x8ã€å‰²ã‚Šåˆ‡ã‚Œã‚‹ã€CMOV)
 void RendBG8P(DWORD **ptr, DWORD *buf, int offset, int length, BOOL *ready, const BYTE *mem,
-			DWORD *pcgbuf, DWORD *pal);	// BG(8x8A•”•ª‚Ì‚Ý)
+			DWORD *pcgbuf, DWORD *pal);	// BG(8x8ã€éƒ¨åˆ†ã®ã¿)
 void RendBG16(DWORD **ptr, DWORD *buf, int x, int len, BOOL *ready, const BYTE *mem,
-			DWORD *pcgbuf, DWORD *pal);	// BG(16x16AŠ„‚èØ‚ê‚é)
+			DWORD *pcgbuf, DWORD *pal);	// BG(16x16ã€å‰²ã‚Šåˆ‡ã‚Œã‚‹)
 void RendBG16C(DWORD **ptr, DWORD *buf, int x, int len, BOOL *ready, const BYTE *mem,
-			DWORD *pcgbuf, DWORD *pal);	// BG(16x16AŠ„‚èØ‚ê‚éACMOV)
+			DWORD *pcgbuf, DWORD *pal);	// BG(16x16ã€å‰²ã‚Šåˆ‡ã‚Œã‚‹ã€CMOV)
 void RendBG16P(DWORD **ptr, DWORD *buf, int offset, int length, BOOL *ready, const BYTE *mem,
-			DWORD *pcgbuf, DWORD *pal);	// BG(16x16A•”•ª‚Ì‚Ý)
+			DWORD *pcgbuf, DWORD *pal);	// BG(16x16ã€éƒ¨åˆ†ã®ã¿)
 
 void RendMix00(DWORD *buf, BOOL *flag, int len);
-										// ‡¬(0–Ê)
+										// åˆæˆ(0é¢)
 void RendMix01(DWORD *buf, const DWORD *src, BOOL *flag, int len);
-										// ‡¬(1–Ê)
+										// åˆæˆ(1é¢)
 void RendMix02(DWORD *buf, const DWORD *f, const DWORD *s, BOOL *flag, int len);
-										// ‡¬(2–ÊAƒJƒ‰[0d‚Ë‡‚í‚¹)
+										// åˆæˆ(2é¢ã€ã‚«ãƒ©ãƒ¼0é‡ã­åˆã‚ã›)
 void RendMix02C(DWORD *buf, const DWORD *f, const DWORD *s, BOOL *flag, int len);
-										// ‡¬(2–ÊAƒJƒ‰[0d‚Ë‡‚í‚¹ACMOV)
+										// åˆæˆ(2é¢ã€ã‚«ãƒ©ãƒ¼0é‡ã­åˆã‚ã›ã€CMOV)
 void RendMix03(DWORD *buf, const DWORD *f, const DWORD *s, BOOL *flag, int len);
-										// ‡¬(2–ÊA’Êíd‚Ë‡‚í‚¹)
+										// åˆæˆ(2é¢ã€é€šå¸¸é‡ã­åˆã‚ã›)
 void RendMix03C(DWORD *buf, const DWORD *f, const DWORD *s, BOOL *flag, int len);
-										// ‡¬(2–ÊA’Êíd‚Ë‡‚í‚¹ACMOV)
+										// åˆæˆ(2é¢ã€é€šå¸¸é‡ã­åˆã‚ã›ã€CMOV)
 void RendMix04(DWORD *buf, const DWORD *f, const DWORD *s, DWORD *t, BOOL *flag, int len);
-										// ‡¬(3–ÊA’Êíd‚Ë‡‚í‚¹ACMOV)
+										// åˆæˆ(3é¢ã€é€šå¸¸é‡ã­åˆã‚ã›ã€CMOV)
 void RendMix04C(DWORD *buf, const DWORD *f, const DWORD *s, DWORD *t, BOOL *flag, int len);
-										// ‡¬(3–ÊA’Êíd‚Ë‡‚í‚¹ACMOV)
+										// åˆæˆ(3é¢ã€é€šå¸¸é‡ã­åˆã‚ã›ã€CMOV)
 void RendGrp02(DWORD *buf, const DWORD *f, const DWORD *s, int len);
-										// ƒOƒ‰ƒtƒBƒbƒN‡¬(2–Ê)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯åˆæˆ(2é¢)
 void RendGrp02C(DWORD *buf, const DWORD *f, const DWORD *s, int len);
-										// ƒOƒ‰ƒtƒBƒbƒN‡¬(2–ÊACMOV)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯åˆæˆ(2é¢ã€CMOV)
 void RendGrp03(DWORD *buf, const DWORD *f, const DWORD *s, const DWORD *t, int len);
-										// ƒOƒ‰ƒtƒBƒbƒN‡¬(3–Ê)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯åˆæˆ(3é¢)
 void RendGrp03C(DWORD *buf, const DWORD *f, const DWORD *s, const DWORD *t, int len);
-										// ƒOƒ‰ƒtƒBƒbƒN‡¬(3–ÊACMOV)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯åˆæˆ(3é¢ã€CMOV)
 void RendGrp04(DWORD *buf, DWORD *f, DWORD *s, DWORD *t, DWORD *e, int len);
-										// ƒOƒ‰ƒtƒBƒbƒN‡¬(4–Ê)
+										// ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯åˆæˆ(4é¢)
 
 #if defined(__cplusplus)
 }
