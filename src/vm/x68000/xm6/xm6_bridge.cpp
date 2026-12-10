@@ -339,5 +339,14 @@ void xm6_clear_sram(void* handle)
 {
 	XM6Instance* inst = (XM6Instance*)handle;
 	if (!inst || !inst->valid || !inst->sram) return;
-	inst->sram->Format();
+	// SRAMファイルを削除して Init() を呼ぶことで標準値に再初期化
+	if (inst->sram) {
+    	// 既存の sram.dat がある場合は消去してから再初期化
+    	inst->sram->WriteEnable(TRUE);
+    	for (DWORD addr = 0xed0000; addr < 0xed0000 + (DWORD)(inst->sram->GetSize() * 1024); addr += 2) {
+        	inst->sram->WriteWord(addr, 0x0000);
+    	}
+    	inst->sram->WriteEnable(FALSE);
+    	inst->sram->Init();
+	}
 }
