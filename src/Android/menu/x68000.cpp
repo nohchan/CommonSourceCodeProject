@@ -9,7 +9,7 @@ Menu::Menu() {
     int fd2Id = addNode(rootId, "FD1", Category, -1, MENU_FDD1);
     int hd1Id = addNode(rootId, "HD0", Category, -1, MENU_HDD0);
     int hd2Id = addNode(rootId, "HD1", Category, -1, MENU_HDD1);
-    int cd1Id = addNode(rootId, "CD-ROM", Category, -1, MENU_CDROM0);
+    int cd1Id = addNode(rootId, "CD-ROM", Category, -1, MENU_CD0);
     int deviceId = addNode(rootId, "Device", Category, -1);
     int hostId = addNode(rootId, "Host", Category, -1);
 
