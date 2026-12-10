@@ -1,5 +1,11 @@
-add_definitions(-DNOMONITOR -DNOLIBINTL -Wno-format-security)
-include_directories(../../../../../src/vm/x68000)
+add_definitions(-DNOMONITOR -DNOLIBINTL -Wno-format-security -Wno-write-strings -Wno-sign-compare -Wno-unused-variable -Wno-unused-but-set-variable)
+include_directories(
+        ../../../../../src/vm/x68000
+        ../../../../../src/vm/x68000/xm6
+)
+
+file(GLOB XM6_CORE_SOURCES "../../../../../src/vm/x68000/xm6/*.cpp")
+list(REMOVE_ITEM XM6_CORE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../src/vm/x68000/xm6/windrv.cpp")
 
 set(HEADER
         ../../../../../src/common.h
@@ -30,6 +36,7 @@ add_library(native-activity SHARED
         ../../../../../src/fileio.cpp
         ../../../../../src/vm/event.cpp
         ../../../../../src/vm/x68000/x68000.cpp
+        ${XM6_CORE_SOURCES}
         ../../../../../src/Android/osd.cpp
         ../../../../../src/Android/osd_input.cpp
         ../../../../../src/Android/osd_screen.cpp
