@@ -1,4 +1,4 @@
-add_definitions(-DNOMONITOR -DNOLIBINTL -Wno-format-security -Wno-write-strings -Wno-sign-compare -Wno-unused-variable -Wno-unused-but-set-variable)
+add_definitions(-DNOMONITOR -DNOLIBINTL -DFASTCALL= -Wno-format-security -Wno-write-strings -Wno-sign-compare -Wno-unused-variable -Wno-unused-but-set-variable)
 include_directories(
         ../../../../../src/vm/x68000
         ../../../../../src/vm/x68000/xm6
