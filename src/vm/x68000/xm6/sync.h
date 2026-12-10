@@ -2,43 +2,26 @@
 //
 //	X68000 EMULATOR "XM6"
 //
-//	Copyright (C) 2001,2002 ‚o‚hD(ytanaka@ipc-tokai.or.jp)
-//	[ “¯ŠúƒIƒuƒWƒFƒNƒg ]
+//	Copyright (C) 2001,2002 ï¼°ï¼©ï¼(ytanaka@ipc-tokai.or.jp)
+//	[ åŒæœŸã‚ªãƒ–ã‚¸ã‚§ã‚¯ãƒˆ ]
 //
 //---------------------------------------------------------------------------
 
 #if !defined(sync_h)
 #define sync_h
-#if defined(_WIN32)
 
-//---------------------------------------------------------------------------
-//
-//	MFCƒNƒ‰ƒX’è‹`
-//
-//---------------------------------------------------------------------------
-class CCriticalSection;
+#include <mutex>
 
-//===========================================================================
-//
-//	“¯ŠúƒIƒuƒWƒFƒNƒg
-//
-//===========================================================================
 class Sync
 {
 public:
 	Sync();
-										// ƒRƒ“ƒXƒgƒ‰ƒNƒ^
 	virtual ~Sync();
-										// ƒfƒXƒgƒ‰ƒNƒ^
 	void FASTCALL Lock();
-										// ƒƒbƒN
 	void FASTCALL Unlock();
-										// ƒAƒ“ƒƒbƒN
 
 private:
-	CCriticalSection *csect;
-										// ƒNƒŠƒeƒBƒJƒ‹ƒZƒNƒVƒ‡ƒ“
+	std::mutex mtx;
 };
 
-#endif	// _WIN32
 #endif	// sync_h
