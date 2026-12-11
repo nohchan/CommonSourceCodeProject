@@ -44,10 +44,12 @@
   <tr>
     <td width="33%" align="center"><img src="screenshots/msx_Iligks_episode_IV.jpg" alt="Iligks"></td>
     <td width="33%" align="center"><img src="screenshots/mz1500_dezeniland.jpg" alt="Dezeni"></td>
+    <td width="33%" align="center"><img src="screenshots/x1turbo_mac.png" alt="Mac"></td>
   </tr>
   <tr>
     <td valign="top" width="33%" align="center">イリーガス EpisodeIV(MSX)</td>
     <td valign="top" width="33%" align="center">「Insert Blank Quick Disk」項目追加(MZ-1500)</td>
+    <td valign="top" width="33%" align="center">簡易的にインテルMACで表示画面(X1TurboZ)</td>
   </tr>
   <tr>
     <td width="33%" align="center"><img src="screenshots/P60_xevious.jpg" alt="Xevious"></td>
