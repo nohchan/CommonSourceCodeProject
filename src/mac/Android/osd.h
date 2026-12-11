@@ -155,8 +155,21 @@ public:
 
     void initialize_joystick() {}
     void update_input();
-    void key_down(int code, bool extended, bool repeat) { if (code >= 0 && code < 256) key_status[code] = 0x80; }
-    void key_up(int code, bool extended) { if (code >= 0 && code < 256) key_status[code] = 0x00; }
+    #ifndef KEY_KEEP_FRAMES
+#define KEY_KEEP_FRAMES 3
+#endif
+    void key_down(int code, bool extended, bool repeat) {
+        if (code >= 0 && code < 256) {
+            key_status[code] = KEY_KEEP_FRAMES | 0x80;
+            if (vm) vm->key_down(code, repeat);
+        }
+    }
+    void key_up(int code, bool extended) {
+        if (code >= 0 && code < 256) {
+            key_status[code] &= 0x7f;
+            if (vm) vm->key_up(code);
+        }
+    }
     void key_down_native(int code, bool repeat) { key_down(code, false, repeat); }
     void key_up_native(int code) { key_up(code, false); }
     void key_lost_focus() { lost_focus = true; }

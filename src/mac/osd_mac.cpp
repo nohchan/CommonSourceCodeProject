@@ -64,6 +64,13 @@ void OSD::update_input() {
         memset(key_status, 0, sizeof(key_status));
         lost_focus = false;
     }
+    for (int i = 0; i < 256; i++) {
+        if (key_status[i] & 0x80) {
+            key_status[i] = KEY_KEEP_FRAMES | 0x80;
+        } else if (key_status[i] > 0) {
+            key_status[i]--;
+        }
+    }
 }
 
 void OSD::update_sound(int* extra_frames) {
