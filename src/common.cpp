@@ -819,7 +819,7 @@ void DLL_PREFIX *my_memcpy(void *dst, void *src, size_t len)
 }
 #endif
 
-#if defined (_Android)
+#if defined (_Android) || defined (__ANDROID__) || defined (__APPLE__)
 // orig20260101 start
 // Repo-only Android config manager shim. This is a candidate for moving out of
 // common later if Android persistence becomes front-end owned.

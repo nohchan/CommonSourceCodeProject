@@ -187,7 +187,7 @@ void load_config(const _TCHAR* config_path)
 	// initial settings
 	initialize_config();
 
-#if defined(__ANDROID__) // Medamap
+#if defined(__ANDROID__) || defined(__APPLE__) // Medamap
     MyLoadPrivateProfile(config_path);
 #endif
 
@@ -710,7 +710,7 @@ void save_config(const _TCHAR* config_path)
 	MyWritePrivateProfileInt(_T("Cmu800Midi"), _T("Tempo"), config.cmu800_tempo, config_path);
 	#endif
 
-#if defined(__ANDROID__) // Medamap
+#if defined(__ANDROID__) || defined(__APPLE__) // Medamap
     MySavePrivateProfile(config_path);
 #endif
 }

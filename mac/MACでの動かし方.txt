@@ -1,22 +1,72 @@
-﻿【Mac版の動かし方・操作リファレンス】
+【Mac版の動かし方・操作リファレンス】
 1. brew install cmake sdl2 でツールを入れる
 2. git clone https://github.com/nohchan/CommonSourceCodeProject でリポジトリを落とす
 3. cp ~/CommonSourceCodeProject/mac/*.sh ~/ でスクリプトをホームに置く
 4. あとは ~/build_mac.sh <機種名> を打つだけで、全機種（X1turboZ も PC-6001 も MZ-1500 も X68000 も）すぐにビルド＆プレイできます！
 
-- 起動コマンド：`~/build_mac.sh <機種名>`
-	（例：`~/build_mac.sh x1turboz`、`~/build_mac.sh x68000 rebuild` ※未ビルド機種は自動コンパイル、ビルド済みは即起動）
+1. ROMファイルと設定ファイルの配置場所
 
-- ROM配置場所：`/Users/nohchan/Downloads/emulator/<機種名>ROM/`
-	（例：`~/Downloads/emulator/x68000ROM/` に `IPLROM.DAT` と `CGROM.DAT`）
+機種ごとに以下のフォルダへ実機ROMファイルを配置します（初回ビルド・起動時にフォルダが自動生成されます）。設定ファイル（<機種名>.ini）もこのフォルダ内に自動保存されます。
+• 配置パス：~/Downloads/emulator/<機種名>ROM/
+	• 例（X1 turboZ）：~/Downloads/emulator/x1turbozROM/
+	• 例（X68000）：~/Downloads/emulator/x68000ROM/
 
-- **メディア操作**（その機種に存在するドライブのみ有効・ROMフォルダ基準ダイアログ）：
-  - **ドラッグ＆ドロップ**：ウィンドウへドロップで FD1/主メディアに挿入（`Shift + ドロップ` で FD2）
-  - `Cmd + 1` / `Cmd + 2`：FD1 / FD2
-  - `Cmd + 3`：HDD / `Cmd + 4`：CD / `Cmd + 5`：TAPE / `Cmd + 6`：CART
-- **本体操作・タイトルバー表示**：
-  - `Cmd + R`：IPLリセット ／ `Cmd + Shift + R`：通常リセット
-  - `Cmd + Shift + M`：モニター／ブートモード切替
-  - タイトルバーに挿入状態（`🟢` 挿入中 / `⚪` 空）とアクセスランプ（`🔴LOAD` / `🔴▶`）をリアルタイム表示。
+2. ビルド＆起動方法
+
+ターミナルから ~/build_mac.sh を実行します。
+bash
+# 通常起動（未ビルドの場合は自動でビルドしてから起動）
+~/build_mac.sh <機種名>
+
+# ディスクイメージを指定して起動
+~/build_mac.sh <機種名> /パス/ゲーム.d88
+
+# ソースコード変更後に強制再ビルドして起動
+~/build_mac.sh <機種名> rebuild
+コードは注意してご使用ください。
+• コマンド例：
+	• ~/build_mac.sh x1turboz
+	• ~/build_mac.sh x68000 rebuild
+
+3. メディアのセット・取り出し操作
+
+
+① ドラッグ＆ドロップでセット
+
+• エミュレータの画面にファイルを直接ドラッグ＆ドロップすると自動でセットされます。
+	• FD1 にセット：そのままドロップ
+	• FD2 にセット：Shift キーを押しながらドロップ
+	• 対応形式：FD（.d88, .dim, .xdf 等）、HDD（.hdf, .hds, .nhd, .vhd, .hdd）、CD（.iso, .cue, .ccd, .mds）、TAPE（.tap, .t88, .p6, .mzt, .cmt, .wav, .cas）、CART（.rom, .bin, .col, .sg, .sms）
+
+② ショートカットキーで選択・取り出し（Mac標準ファイルダイアログ）
+
+
+操作	セット（ファイル選択）	取り出し（イジェクト）
+FD1（ドライブ1）	Command + 1	Command + Shift + 1
+FD2（ドライブ2）	Command + 2	Command + Shift + 2
+HDD（ハードディスク）	Command + 3	Command + Shift + 3
+CD-ROM	Command + 4	Command + Shift + 4
+TAPE（カセットテープ）	Command + 5	Command + Shift + 5
+CART（カートリッジ）	Command + 6	Command + Shift + 6
+
+
+4. 本体制御ショートカットキー
+
+
+キー操作	機能
+Command + R または Command + Esc	コールドリセット（本体リセット＋スペシャルリセット）
+Command + Shift + R または Command + Shift + Esc	スペシャルリセット（NMI / IPLリセット等）
+Command + Shift + M	モニタータイプ切替（対応機種のみ）＋リセット
+Command + Q	エミュレータ終了（設定を .ini に自動保存）
+
+
+5. 日本語入力（カナ・ローマ字カナ切替）
+
+ウィンドウタイトルバーに現在の入力モード（[ABC] / [カナ] / [ローマ字カナ]）が表示されます。
+
+キー操作	切り替え内容	入力仕様
+かな キー（JISキーボード）	[ABC] ⇔ [カナ] 切替	MacのJISキーボード刻印通り（3＝ア、E＝イ、A＝チ 等）に直接カナ入力可能
+Shift + かな キー	[ローマ字カナ] ON/OFF	ローマ字入力で自動カナ変換（清音・濁音・半濁音・拗音・促音KK・撥音NN・長音-対応）
+
 
 - デバッグ（クラッシュ時）：`lldb -o run -o bt -o quit ~/CommonSourceCodeProject/mac/build/x68000_mac`
