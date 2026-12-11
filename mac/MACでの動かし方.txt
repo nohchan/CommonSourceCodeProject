@@ -1,0 +1,20 @@
+﻿【Mac版の動かし方・操作リファレンス】
+1. brew install cmake sdl2 でツールを入れる
+2. git clone https://github.com/nohchan/CommonSourceCodeProject でリポジトリを落とす
+3. cp ~/CommonSourceCodeProject/mac/*.sh ~/ でスクリプトをホームに置く
+4. あとは ~/build_mac.sh <機種名> を打つだけで、全機種（X1turboZ も PC-6001 も MZ-1500 も X68000 も）すぐにビルド＆プレイできます！
+
+- 起動コマンド：`~/build_mac.sh <機種名>`
+	（例：`~/build_mac.sh x1turboz`、`~/build_mac.sh x68000 rebuild` ※未ビルド機種は自動コンパイル、ビルド済みは即起動）
+- ROM配置場所：`/Users/nohchan/Downloads/emulator/<機種名>ROM/`
+	（例：`~/Downloads/emulator/x68000ROM/` に `IPLROM.DAT` と `CGROM.DAT`）
+- 起動中ショートカットキー（ダイアログは必ずその機種のROMフォルダが基準で開く）：
+  - `Command + 1`：FD1（フロッピー1）を開く（※直接ドラッグ＆ドロップでも可）
+  - `Command + 2`：FD2（フロッピー2）を開く（※Shift＋ドロップでも可）
+  - `Command + T`：TAPE（カセット）を開く（`.tap` / `.t88` / `.p6` / `.mzt` / `.wav` 等）
+  - `Command + C`：カートリッジを開く（`.rom` / `.bin` 等）
+  - `Command + H`：HDDを開く（`.hdf` / `.hds` / `.nhd` 等）
+  - `Command + D`：CD-ROMを開く（`.iso` / `.cue` / `.ccd` 等）
+  - `Command + M`：モニター／モード切替（X1turboZ ハイレゾ 24kHz ⇔ スタンダード 15kHz 等＋自動リセット）
+  - `Command + R`：IPLリセット（`Command + Shift + R` で通常リセット）
+- デバッグ（クラッシュ時）：`lldb -o run -o bt -o quit ~/CommonSourceCodeProject/mac/build/x68000_mac`
