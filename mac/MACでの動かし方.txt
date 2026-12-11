@@ -6,15 +6,17 @@
 
 - 起動コマンド：`~/build_mac.sh <機種名>`
 	（例：`~/build_mac.sh x1turboz`、`~/build_mac.sh x68000 rebuild` ※未ビルド機種は自動コンパイル、ビルド済みは即起動）
+
 - ROM配置場所：`/Users/nohchan/Downloads/emulator/<機種名>ROM/`
 	（例：`~/Downloads/emulator/x68000ROM/` に `IPLROM.DAT` と `CGROM.DAT`）
-- 起動中ショートカットキー（ダイアログは必ずその機種のROMフォルダが基準で開く）：
-  - `Command + 1`：FD1（フロッピー1）を開く（※直接ドラッグ＆ドロップでも可）
-  - `Command + 2`：FD2（フロッピー2）を開く（※Shift＋ドロップでも可）
-  - `Command + T`：TAPE（カセット）を開く（`.tap` / `.t88` / `.p6` / `.mzt` / `.wav` 等）
-  - `Command + C`：カートリッジを開く（`.rom` / `.bin` 等）
-  - `Command + H`：HDDを開く（`.hdf` / `.hds` / `.nhd` 等）
-  - `Command + D`：CD-ROMを開く（`.iso` / `.cue` / `.ccd` 等）
-  - `Command + M`：モニター／モード切替（X1turboZ ハイレゾ 24kHz ⇔ スタンダード 15kHz 等＋自動リセット）
-  - `Command + R`：IPLリセット（`Command + Shift + R` で通常リセット）
+
+- **メディア操作**（その機種に存在するドライブのみ有効・ROMフォルダ基準ダイアログ）：
+  - **ドラッグ＆ドロップ**：ウィンドウへドロップで FD1/主メディアに挿入（`Shift + ドロップ` で FD2）
+  - `Cmd + 1` / `Cmd + 2`：FD1 / FD2
+  - `Cmd + 3`：HDD / `Cmd + 4`：CD / `Cmd + 5`：TAPE / `Cmd + 6`：CART
+- **本体操作・タイトルバー表示**：
+  - `Cmd + R`：IPLリセット ／ `Cmd + Shift + R`：通常リセット
+  - `Cmd + Shift + M`：モニター／ブートモード切替
+  - タイトルバーに挿入状態（`🟢` 挿入中 / `⚪` 空）とアクセスランプ（`🔴LOAD` / `🔴▶`）をリアルタイム表示。
+
 - デバッグ（クラッシュ時）：`lldb -o run -o bt -o quit ~/CommonSourceCodeProject/mac/build/x68000_mac`
