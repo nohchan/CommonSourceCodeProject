@@ -412,3 +412,6 @@ androidstudio/local.properties
 
 !/tool/**/*
 !/tool/**/*/
+.DS_Store
+.DS_Store
+.DS_Store
